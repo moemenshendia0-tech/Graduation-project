@@ -7,6 +7,7 @@ __pycache__/
 # Secrets and local stores
 .env
 .env.*
+config/api.env
 *.pem
 *.key
 *.db
@@ -16,7 +17,9 @@ __pycache__/
 # PCAP inputs and generated analysis output
 *.pcap
 *.pcapng
-pcaps/
+pcaps/*
+!pcaps/.gitkeep
+!pcaps/README.md
 analysis/
 artifacts/
 qa-data/

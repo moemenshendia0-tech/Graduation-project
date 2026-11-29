@@ -52,7 +52,48 @@ COLUMNS = [
     "evidence",
     "evidence_refs",
     "related_events",
+    "capture_id",
+    "capture_sha256",
+    "analysis_run_id",
+    "source_file",
+    "source_record_ref",
 ]
+
+CAPTURE_KEYS = (
+    "capture_id",
+    "capture_name",
+    "capture_sha256",
+    "analysis_run_id",
+    "source_kind",
+    "source_reference",
+    "license_status",
+)
+
+
+def build_capture_metadata(args):
+    """Build safe capture metadata; unknown paths are never included."""
+    capture = {}
+    for key in CAPTURE_KEYS:
+        value = getattr(args, key, None)
+        if value:
+            capture[key] = value
+    if not capture.get("capture_id"):
+        return None
+    capture.setdefault("capture_name", None)
+    capture.setdefault("capture_sha256", None)
+    capture.setdefault("analysis_run_id", None)
+    capture.setdefault("source_kind", None)
+    capture.setdefault("source_reference", None)
+    capture.setdefault("license_status", "unknown")
+    return capture
+
+
+def annotate_alerts(alerts, capture):
+    """Stamp deterministic capture provenance onto copies of alert rows."""
+    if not capture:
+        return alerts
+    keys = ("capture_id", "capture_sha256", "analysis_run_id")
+    return [{**alert, **{key: capture[key] for key in keys if capture.get(key)}} for alert in alerts]
 
 
 def load_payload(path, expected_tool):
@@ -153,6 +194,13 @@ def main():
     parser.add_argument("--zeek", required=True)
     parser.add_argument("--suricata", required=True)
     parser.add_argument("--project-findings", help="Optional evidence-linked project findings JSON")
+    parser.add_argument("--capture-id", dest="capture_id", help="Stable capture identifier")
+    parser.add_argument("--capture-name", dest="capture_name", help="Human-readable capture label")
+    parser.add_argument("--capture-sha256", dest="capture_sha256", help="SHA-256 of the source capture")
+    parser.add_argument("--analysis-run-id", dest="analysis_run_id", help="Analysis run identifier")
+    parser.add_argument("--capture-source-kind", dest="source_kind", help="Capture source classification")
+    parser.add_argument("--capture-source-reference", dest="source_reference", help="Non-path source reference")
+    parser.add_argument("--capture-license-status", dest="license_status", help="Evidence license status")
     parser.add_argument("--out", default="unified-detection-output")
     args = parser.parse_args()
 
@@ -184,6 +232,8 @@ def main():
             parser.error(str(exc))
 
     alerts = merge_alerts(zeek_alerts, suricata_alerts, project_findings)
+    capture = build_capture_metadata(args)
+    alerts = annotate_alerts(alerts, capture)
     counts = Counter(alert["source_tool"] for alert in alerts)
 
     payload = {
@@ -217,6 +267,8 @@ def main():
             "C2, or exfiltration."
         ),
     }
+    if capture:
+        payload["captures"] = [capture]
 
     out_dir.mkdir(parents=True, exist_ok=True)
     json_path = out_dir / "alerts.json"

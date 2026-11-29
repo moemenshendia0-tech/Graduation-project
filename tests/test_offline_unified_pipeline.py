@@ -17,7 +17,7 @@ class OfflinePipelineTests(unittest.TestCase):
         self.config = self.root / "suricata.yaml"
         self.rules = self.root / "rules.txt"
         self.pcap.write_bytes(b"test capture bytes")
-        self.config.write_text("config", encoding="utf-8")
+        self.config.write_text("- file-store:\n    enabled: no\n", encoding="utf-8")
         self.rules.write_text("rules", encoding="utf-8")
         self.output = self.root / "run"
 
@@ -85,6 +85,7 @@ class OfflinePipelineTests(unittest.TestCase):
         self.assertIn("started_at_utc", saved)
         self.assertIn("finished_at_utc", saved)
         self.assertEqual(saved["alert_counts"], {"zeek": 0, "suricata": 0, "unified": 0, "project_findings": 0})
+        self.assertEqual(saved["configuration"]["suricata_file_store"], "explicitly_disabled")
         for key in ("zeek_alerts_json", "zeek_alerts_csv", "suricata_alerts_json",
                     "suricata_alerts_csv", "unified_json", "unified_csv", "project_findings_json"):
             artifact = saved["artifacts"][key]
@@ -111,6 +112,14 @@ class OfflinePipelineTests(unittest.TestCase):
         self.assertEqual(saved["status"], "failed")
         self.assertIn("mock Zeek failure", saved["error"])
         self.assertFalse((self.output / "unified/alerts.json").exists())
+
+    def test_enabled_suricata_file_store_is_refused_before_any_output(self):
+        self.config.write_text("- file-store:\n    enabled: yes\n", encoding="utf-8")
+        with patch.object(pipeline.shutil, "which", side_effect=lambda name: f"/fake/{name}"):
+            with self.assertRaisesRegex(ValueError, "file-store preflight failed"):
+                pipeline.run_pipeline(self.pcap, self.output, suricata_config=self.config,
+                                      suricata_rules=self.rules)
+        self.assertFalse(self.output.exists())
 
     def test_nonempty_output_is_refused_without_overwriting_existing_file(self):
         self.output.mkdir()

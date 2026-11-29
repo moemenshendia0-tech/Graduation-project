@@ -18,6 +18,7 @@ class NetworkTrafficDashboard extends StatelessWidget {
       title: 'Network Traffic SOC Dashboard',
       debugShowCheckedModeBanner: false,
       theme: SocTheme.dark,
+      themeMode: ThemeMode.dark,
       home: DashboardScreen(apiClient: apiClient),
     );
   }

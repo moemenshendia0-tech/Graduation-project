@@ -70,3 +70,28 @@ A sample hash must not be confused with its source PCAP hash.
   and filters used to generate TSV, CSV, and text exports.
 - The evidence files and reports remain subject to final content, provenance,
   and publication-safety review.
+
+## 5. Read-only capture recheck (2026-11-29)
+
+A read-only inventory of accessible roots found five substantive exercise/base
+captures and several simulation captures. No `.pcapng` file was found, no PCAP
+was modified, and the protected repository was not written to. Hashes below are
+from `sha256sum`; packet/row counts are not interchangeable.
+
+| Capture | Bytes | SHA-256 | Availability / use in this release |
+|---|---:|---|---|
+| `pcap.pcap` outside the protected repo, also `pcaps/baseline.pcap` in the protected repo | 21,281,925 | `a38267943a7bf3b0e445d7e51cb0a68b3dee797d67081bc9a033f73d079c0f50` | Baseline hash confirmed under a different filename; source of the 129-alert capture in the combined demo |
+| `2026-08-09-traffic-analysis-exercise.pcap` | 16,007,378 | `0ea6b597732a9ce6af9a7e3adff4512c9a91b4bce27184c8fdeb746f05cce170` | Present in operator library; historical report only; no current verified unified bundle |
+| `2026-10-01-traffic-analysis-exercise.pcap` | 36,838,132 | `287d6dee90cfef71f98a97c42e30444608de2cf59d2f7392a0a6df8dbbc8274b` | Present in operator library; historical report only; no current verified unified bundle |
+| `WebInvestigation.pcap` | 30,050,855 | `cf31ec09cf2ece5d0a55c750a0fee19af3ab34d4b7125c4781a56025e2721647` | Present in operator library; historical report only; no current verified unified bundle |
+| `netmetria-focused-scenario.pcap` | 235,730 | `84e66539101bcf14d28ca97c26674096f4afc53e9370a5dd0ef77069cdf850e6` | Present in operator library; tied by preserved manifest to the 26-alert bundle used in the combined demo |
+| `simulations/lab_sim/.../capture.pcap` | 5,458,546 | `12b9dc61ca65cd902c00758d72ea54cdc437844d8d90393204b4e6e65a554de3` | Historical simulation; not reanalyzed or loaded |
+| `simulations/lab_beacon/lab_beacon_20261102_211623/capture.pcap` | 299,082 | `fe2208fd964c61823aa2aeaf8559c610662f0d954a8315bcd3a593dd13f4d124` | Historical simulation; RITA import failed; not loaded |
+| `simulations/beaconing/s02_modeA_v2.pcap` | 23,655 | `4b0cde2358d38ef5ebaa82b0da7a31304ba5d57e209fbbcd2394df28a3fba197` | Historical simulation; not loaded |
+| `simulations/beaconing/s02_modeA_v6.pcap` | 64,553 | `2c512dd9c5a95a2c14e67fd47b5b0660b6ae8dc77fc30c1196858e4121df59f7` | Historical simulation; documented score has no raw row; not loaded |
+
+Additional small simulation captures and QA fixtures were found but were not
+used. The protected repository's pre-existing dirty state was left unchanged.
+Tool alerts, beacon scores, scenario labels, and periodic intervals remain
+investigation leads rather than proof of compromise, C2, execution, or
+exfiltration.

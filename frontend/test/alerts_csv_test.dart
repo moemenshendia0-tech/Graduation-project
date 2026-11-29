@@ -25,6 +25,22 @@ void main() {
     expect(csv.toLowerCase(), isNot(contains('evidence,"')));
   });
 
+  test('CSV includes capture provenance only when present', () {
+    final withCapture = Alert.fromJson({
+      'alert_id': 'a-2',
+      'capture_id': 'cap-a',
+      'capture_sha256': 'a' * 64,
+      'analysis_run_id': 'run-a',
+    });
+    final withoutCapture = Alert.fromJson({'alert_id': 'a-3'});
+    final csv = buildAlertsCsv([withCapture, withoutCapture]);
+    expect(csv, contains('"capture_id"'));
+    expect(csv, contains('"cap-a"'));
+    expect(csv, contains('"run-a"'));
+    expect(RegExp('"a{64}"').hasMatch(csv), isTrue);
+    expect(csv.contains('"cap-b"'), isFalse);
+  });
+
   test('CSV prevents spreadsheet formula interpretation', () {
     final alert = Alert.fromJson({
       'alert_id': '=HYPERLINK("bad")',

@@ -213,8 +213,12 @@ def collect_alert_observations(output: Path) -> list[dict[str, Any]]:
     for source, alerts in (("Zeek", zeek_alerts), ("Suricata", suricata_alerts)):
         expected.extend({**alert, "source_tool": source} for alert in alerts)
 
+    provenance_keys = {"capture_id", "capture_sha256", "analysis_run_id", "source_file", "source_record_ref"}
+
     def multiset(alerts: list[dict[str, Any]]) -> Counter[str]:
-        return Counter(json.dumps(alert, sort_keys=True, separators=(",", ":")) for alert in alerts)
+        stripped = ({key: value for key, value in alert.items() if key not in provenance_keys}
+                    for alert in alerts)
+        return Counter(json.dumps(alert, sort_keys=True, separators=(",", ":")) for alert in stripped)
 
     if multiset(expected) != multiset(unified_alerts):
         raise InputError("Zeek and Suricata adapter alerts do not match the unified alert output")

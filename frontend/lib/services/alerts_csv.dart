@@ -20,6 +20,9 @@ const alertCsvHeaders = <String>[
   'hostname',
   'url',
   'uid',
+  'capture_id',
+  'capture_sha256',
+  'analysis_run_id',
   'evidence_refs',
 ];
 
@@ -46,6 +49,9 @@ String buildAlertsCsv(List<Alert> alerts) {
       alert.hostname,
       alert.url,
       alert.uid,
+      alert.captureId,
+      alert.captureSha256,
+      alert.analysisRunId,
       alert.evidenceRefs.join(' | '),
     ]);
   }

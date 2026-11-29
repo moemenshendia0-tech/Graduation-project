@@ -8,13 +8,13 @@ Do not download malware or datasets as part of this workflow. Do not use the bea
 
 ## Prerequisites
 
-- Python 3.11 or newer; API and test dependencies from `requirements-dev.txt`.
+- Python 3.11 or newer; API and test dependencies pinned by `requirements-dev.lock.txt`.
 - Zeek and Suricata installed separately. Provide their executable paths.
 - An authorized Suricata configuration and rules file; verify `file-store` is explicitly disabled before running.
 - Flutter 3.50.1 / Dart 3.14.0 or a compatible SDK for the Web UI.
 - Optional: TShark and capinfos for independent capture inspection. They are not required by the pipeline.
 
-The final QA run recorded Python 3.14.4, Zeek 8.0.10, Suricata 8.0.3, and TShark/capinfos 4.6.4. These are the tested environment versions, not a promise that every other version is compatible.
+The verified environment recorded Python 3.14.4, Zeek 8.0.10, Suricata 8.0.3, and TShark/capinfos 4.6.4. These are the tested environment versions, not a promise that every other version is compatible.
 
 ## Python setup and tests
 
@@ -55,23 +55,100 @@ Use the `unified/alerts.json` from the run you intend to inspect. The API reads 
 ```bash
 export UNIFIED_ALERTS_PATH="/path/to/new-output/unified/alerts.json"
 export MALWARE_ANALYSIS_STORE_PATH="/path/to/private-local-store/analyses.json"
-python -m uvicorn api.main:app --host 127.0.0.1 --port 8000
+python -m uvicorn api.main:app --host 127.0.0.1 --port 8001
 ```
 
-Check `/health`, `/api/stats`, and `/api/alerts`. If the store has not been initialized, use the static-analysis CLI against an explicitly harmless fixture and a separate QA store, or follow the store schema; never point test data at a real store.
+Check `/health`, `/api/stats`, and `/api/alerts`. Port 8001 is the documented local integration port; if it is occupied, choose an unused loopback port and pass the same port to Flutter. Never stop a service you did not start. If the store has not been initialized, use the static-analysis CLI against an explicitly harmless fixture and a separate QA store, or follow the store schema; never point test data at a real store.
+
+### Current local data snapshot (machine-specific)
+
+The historical 129-alert bundle verified on 2026-11-29 contains 127 Suricata and 2 Zeek alerts (SHA-256 `926cdfa54109e3c6e3e6f1858690f77aff1630cc4d9b197806e85dd74a096187`). It is an operator-selected file outside Git, not a portable default or bundled project data. Configure `UNIFIED_ALERTS_PATH` to an authorized bundle you intend to inspect. Configure `MALWARE_ANALYSIS_STORE_PATH` to a private store outside the repository and do not assume it is empty. The verified bundle has no explicit row-level `evidence_ref`/`evidence_refs` fields. Do not infer additional findings or create source-row references from summaries.
+
+### Separate 137-alert integration artifact (verified 2026-11-28)
+
+The separate 137-alert integration artifact verified on 2026-11-28 has SHA-256 `9f21296629cd687b7ae94900a451aafa4665a777436ef2555fab30d6afcdfdab` (146,435 bytes): Suricata 127, Zeek 2, and ProjectDetector 8 (NET-007 ×7 and NET-009 ×1). NET-005 ×2 are Zeek adapter alerts, not ProjectDetector findings. Its engine-alert subset matches the 129-alert historical bundle above. These are different artifacts; the verified demo API and browser used the 129-alert file, not the 137-alert artifact. The 137-alert data was not wired into that API/dashboard. Do not substitute one file for the other or claim the browser showed ProjectDetector findings.
+
+### Verified multi-capture bundle (2026-11-29)
+
+A separate additive demo combines two already analyzed alert bundles under
+distinct capture IDs. It does not re-run PCAP tools, does not create a database,
+and does not correlate rows across captures. The inputs were the 129-alert
+historical bundle above (tied to baseline PCAP SHA-256
+`a38267943a7bf3b0e445d7e51cb0a68b3dee797d67081bc9a033f73d079c0f50`) and the
+26-alert Netmetria pipeline bundle (tied to PCAP SHA-256
+`84e66539101bcf14d28ca97c26674096f4afc53e9370a5dd0ef77069cdf850e6`). The
+combined output contains 155 rows (149 Suricata + 6 Zeek; HIGH 1, MEDIUM 60,
+LOW 94) and has SHA-256
+`00b207d41bb3a28b86e93df4b0497860e7ed8f9ea9accb02d40cf8e488080e6f` at
+`<release-root>/multi-capture-alerts-20261129-opencode/alerts.json`.
+Its `combine_manifest.json` records both input hashes and the output hash.
+
+To reproduce the combination, write a local manifest with a `captures` list of
+input paths and metadata, then choose a new or empty output directory:
+
+```bash
+python scripts/combine_capture_alerts.py \
+  --manifest /path/to/multi-capture-manifest.json \
+  --out /path/to/new-combined-output
+```
+
+The combiner stamps `capture_id`, `capture_sha256`, and `analysis_run_id` onto
+every copied row, rejects duplicate IDs and non-empty output directories, sorts
+rows deterministically, and writes `alerts.json`, `alerts.csv`, and
+`combine_manifest.json`. Alert IDs are assigned by the API over the full
+combined list, so a capture filter never renumbers them. A legacy bundle without
+capture metadata still works unchanged.
+
+For the verified graduation demo, start the API against the combined file on
+loopback port 8131 and build the Flutter Web release with the public compile-time
+define `API_BASE_URL=http://127.0.0.1:8131`:
+
+```bash
+export UNIFIED_ALERTS_PATH=<release-root>/multi-capture-alerts-20261129-opencode/alerts.json
+export MALWARE_ANALYSIS_STORE_PATH=/path/to/private-local-store/analyses.json
+python -m uvicorn api.main:app --host 127.0.0.1 --port 8131
+```
+
+Check `GET /api/captures` for two captures with counts 129 and 26. The dashboard
+shows a capture selector only when the inventory contains more than one capture;
+the legacy single-dataset view is unchanged. Stop only a service you started.
+
+## Correlation interpretation and limits
+
+- A direct UID/flow match is emitted only when both values are non-empty, both records identify the same `source_tool`, and explicit source-log paths overlap. An absent or different path suppresses the match. Equal IDs without that context are not a relationship. Combined datasets carry a typed capture ID, and a direct match is also suppressed when both the alert and telemetry record have differing non-empty capture IDs. Legacy rows without capture IDs remain ambiguous; keep source paths unique.
+- PID-only matching is disabled. The telemetry schema does not define host identity, PID namespace, or process lifetime; numeric PIDs may be reused or collide across hosts.
+- A syntactically valid DNS answer IP equal to a `network_connection` destination IP is returned as a `heuristic_indicator_match`. This is only a heuristic indicator association, not proof that a DNS query caused or preceded that connection. The current data has no required same-host, query-name, or temporal scope for that association; empty, sentinel, and non-IP values are ignored.
+- Evidence references identify the rows whose values were compared. They support review of those observations, but do not establish causality or confirmed attribution. Confirmed attribution requires independent endpoint/process evidence.
 
 ## Start the Flutter Web dashboard
 
-In a second terminal:
+From `frontend/`, use a loopback port and set the API address at compile/run time. The verified local integration uses API `127.0.0.1:8001` and dashboard `127.0.0.1:8106`; select unused ports if either is occupied.
 
 ```bash
-cd frontend
 flutter pub get
-flutter run -d web-server --web-hostname 127.0.0.1 --web-port 8080 \
-  --dart-define=API_BASE_URL=http://127.0.0.1:8000
+flutter run -d web-server --web-hostname 127.0.0.1 --web-port 8106 \
+  --dart-define=API_BASE_URL=http://127.0.0.1:8001
 ```
 
-The API permits loopback browser origins; this is not authentication. Do not bind the MVP to a LAN/public interface. For Windows-native Web builds, run Flutter from a Windows-native checkout/output path if the SDK cannot handle WSL ACLs.
+For release, choose a new output folder so previous builds remain intact, then serve that folder on loopback:
+
+```bash
+flutter build web --release --output=build/release-candidate \
+  --dart-define=API_BASE_URL=http://127.0.0.1:8001
+python3 -m http.server 8106 --bind 127.0.0.1 --directory build/release-candidate
+```
+
+The dashboard URL in this example is `http://127.0.0.1:8106/`. The compile-time API URL is public in web assets; never put credentials there. Stop only services started for this run with Ctrl+C in the corresponding terminal. Do not stop a listener you did not start. Separate final QA used API port 8001 and a fresh release served on port 8114; those QA artifacts are outside the repository and are not part of the runtime setup.
+
+### Runtime checks and common failures
+
+```bash
+curl -fsS http://127.0.0.1:8001/health
+curl -fsS http://127.0.0.1:8001/api/stats
+curl -fsS 'http://127.0.0.1:8001/api/alerts?page=1&page_size=500'
+```
+
+If health is degraded, inspect the spelling/readability of `UNIFIED_ALERTS_PATH`; do not generate substitute alerts. If the browser reports a fetch/CORS error, first verify that the chosen API port responds from the same host, then build with that exact `API_BASE_URL`. If a port is already occupied, choose another unused loopback port and keep the API port, Flutter define, and CORS origin consistent.
 
 ## Static local analysis (no execution)
 
@@ -83,13 +160,23 @@ python scripts/analyze_local_malware_file.py \
   --file /path/to/explicitly-authorized-file \
   --analysis-id local-case-001 \
   --store /path/to/private-local-store/analyses.json \
-  --classification synthetic_fixture
+   --classification observed_fact
 ```
 
 Use `synthetic_fixture` only for harmless generated test data. Do not label ordinary observations as synthetic or real without support.
 
+The analyzer saves bounded static string candidates and parser metadata. The Malware Intelligence case view displays those candidates and any imported telemetry. `GET /api/malware/analyses/{analysis_id}/findings` reports exact normalized candidate-to-telemetry equality separately in `indicator_matches`; treat each as a heuristic association only. No candidate match means no relationship was established under this allowlist, not that no related activity occurred.
+
 ## MalwareBazaar and trust limits
 
-The optional hash lookup is metadata-only and uses backend environment configuration; the Flutter build never receives the key. A missing key yields the documented unavailable response. The final QA did not perform a credentialed provider request. See `docs/malwarebazaar_integration.md` for non-echoing setup.
+The optional hash lookup is metadata-only and uses a backend-only key. The Flutter screen supports single lookup and batches of up to 10 MD5/SHA-1/SHA-256 hashes by sequentially calling the existing `GET /api/malware/intel/{file_hash}` route; there is no batch backend endpoint. It removes duplicate valid hashes locally and reports validation/provider errors per result. The API checks its process environment, then the protected local `config/api.env` (or `MALWAREBAZAAR_ENV_FILE`) on each lookup. File permissions should be `600` on POSIX. A MalwareBazaar match response was verified from the local API on 2026-11-29; the key is never part of the frontend or repository. Provider match is external metadata, not a verdict. See `docs/malwarebazaar_integration.md` for setup details.
+
+The Malware Intelligence case view can invoke bounded static inspection through the existing `kali-linux` WSL distribution using `KALI_STATIC_ANALYSIS_ROOT` (the path must be visible to both the Ubuntu API process and Kali WSL). Set that root only to an approved local directory visible to both Ubuntu and Kali WSL. The UI accepts a relative path under that root; the backend enforces the recorded SHA-256, 64 MiB maximum, fixed tool allowlist, 12-second per-tool timeout, 24 KiB output limit, and before/after hash checks. Kali WSL is network-connected and is not an isolated malware sandbox. Do not use the feature for samples that require isolation; no execution, extraction, upload, or download occurs.
 
 The API has no request authentication. Keep it loopback-only. Local/provider metadata, publisher labels, engine alerts, and analyst hypotheses remain separate evidence classes. No UI PCAP upload, asynchronous sandbox job, curated YARA integration, ssdeep integration, or signature-verification capability is claimed.
+
+### Existing Kali VM static-analysis readiness (host-specific review)
+
+The existing Kali VM was inspected on 2026-11-27. Clipboard and drag-and-drop were disabled with owner approval, and the guest desktop was reached. Its guest tool inventory and no-egress behavior remain unverified; do not introduce samples into that VM until both are verified.
+
+Kali WSL is not a substitute isolation boundary. The current WSL integration reports `capa` unavailable in the configured package environment. YARA is not run without a reviewed local ruleset, and ClamAV signatures are not refreshed by the workflow. No sample was acquired or analyzed for this runbook update.
