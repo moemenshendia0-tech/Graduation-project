@@ -15,6 +15,23 @@ MalwareBazaar hash metadata lookup ───────────────
 
 The pipeline reuses the project's Zeek/Suricata adapters and merge code. The PCAP intelligence builder wraps that pipeline to capture provenance, metadata, and normalized observations; it does not create a second alert engine. ProjectDetector findings are distinct from native engine alerts.
 
+## Multi-capture serving path
+
+The verified graduation dataset combines two already-analyzed capture bundles
+without re-reading either PCAP: a 129-row baseline bundle (127 Suricata + 2
+Zeek) and a 26-row Netmetria bundle (22 Suricata + 4 Zeek). The result is a
+155-row dataset (149 Suricata + 6 Zeek; severity HIGH 1, MEDIUM 60, LOW 94; 0
+ProjectDetector rows) with capture provenance on every row. `combine_capture_alerts.py`
+concatenates rather than deduplicates, so alert IDs remain positional over the
+full list and the API can filter by `capture_id` without renumbering.
+
+This combined 155-row dataset is an operator-generated local artifact outside
+Git. It is not the historical 137-row integration artifact: that artifact is
+baseline-derived (127 Suricata + 2 Zeek + 8 ProjectDetector) and is neither a
+third capture nor a data source for the 155-row release. The older 129-row file
+is exactly the Suricata + Zeek subset of the 137-row artifact. FormBook, Runner,
+and WebInvestigation remain historical investigations and are not loaded.
+
 RITA is not part of this path. A RITA 4.8.2 offline result is preserved separately for the NetSupport baseline (0.968 beacon-SNI score, 58 connections, 0 generic beacons); there is no RITA API route or dashboard data source, and the 129-alert bundle was not processed by RITA. The dashboard's `RITA · OFFLINE ANALYSIS` label is informational only. See [`docs/evidence_inventory.md`](evidence_inventory.md).
 
 ## Evidence and trust boundaries

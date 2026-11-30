@@ -2,8 +2,7 @@
 
 Raw packet captures are intentionally **not** stored in this repository. `.gitignore`
 excludes `*.pcap`, `*.pcapng`, and the contents of this directory; only this manifest
-and `.gitkeep` are tracked. Keep captures in an authorized location outside the
-checkout.
+is tracked. Keep captures in an authorized location outside the checkout.
 
 Hashes below are recorded values copied from existing project evidence
 (`evidence/pcap_sha256.txt`, `reports/evidence_inventory.md`). "Not in repo" means the

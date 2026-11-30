@@ -18,7 +18,6 @@ config/api.env
 *.pcap
 *.pcapng
 pcaps/*
-!pcaps/.gitkeep
 !pcaps/README.md
 analysis/
 artifacts/

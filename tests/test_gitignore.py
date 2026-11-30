@@ -70,7 +70,6 @@ def test_source_and_intentional_configuration_examples_are_not_ignored():
         "config/suricata-file-store-disabled.example.yaml",
         "simulations/beaconing/smoke_client.py",
         "zeek/netsupport_timing_finding.txt",
-        "zeek/.gitkeep",
     ]
 
     assert _ignored_paths(retained_paths) == set()
