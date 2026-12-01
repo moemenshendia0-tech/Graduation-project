@@ -75,7 +75,8 @@ is not represented as a completed standalone malware-analysis workspace import.
 
 ## Remaining steps
 
-- Commit the reviewed integration changes.
-- Push `feature/malware-intelligence`.
-- Update `main` only through a normal merge or fast-forward process.
-- Re-fetch origin and verify published commit hashes and working tree state.
+- Completed: integration commit `ad9da423622c3662a513f2126762841a693602c0`.
+- Completed: pushed `feature/malware-intelligence`.
+- Completed: fast-forwarded and pushed `main`.
+- Completed: fetched origin again and verified feature/main remote refs match.
+- Remaining: Kali workspace integration, blocked by inaccessible separate filesystem.
