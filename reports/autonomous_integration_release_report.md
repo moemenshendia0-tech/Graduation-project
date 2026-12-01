@@ -136,3 +136,64 @@ The following excluded local evidence remains untouched and untracked:
 `zeek/baseline/`, and `zeek/baseline_zeek810_20261027/`. All local PCAPs and
 other generated logs under the audited simulation directories also remain
 unpublished.
+
+## Individual-project integration audit (2026-12-02)
+
+The evaluator-facing documentation was reconciled with the current source:
+the repository is described as an individual project, historical capture
+selector claims are marked as superseded, and the current Flutter dashboard is
+distinguished from backend-only capture and network-analysis APIs. The
+Malware Intelligence static-analysis action now has a POST-and-refresh API
+client method, and alert CSV provenance fields are represented as optional
+model properties. No live API, browser session, PCAP processing, provider
+request, or Kali analysis was performed.
+
+The reviewed changes were committed as `efcb5320b09c2bcf4b0ff439bb7364c1c4154820`
+(`Align project docs and frontend integrations`). The exact published paths in
+that commit are:
+
+- `README.md`
+- `docs/FINAL_DEMO_GUIDE.md`
+- `docs/architecture.md`
+- `docs/backend_api.md`
+- `docs/diagrams/architecture.mmd`
+- `docs/diagrams/data-flow.mmd`
+- `docs/evidence_inventory.md`
+- `docs/project_runbook.md`
+- `docs/project_workflow.md`
+- `docs/team-workflow.md` (retired)
+- `docs/webinvestigation_sqli_runbook.md`
+- `frontend/lib/models/alert.dart`
+- `frontend/lib/services/api_client.dart`
+- `frontend/test/api_client_test.dart`
+- `reports/CURRENT_VALIDATION_2026-11-29.md`
+- `reports/FINALIZATION_REPORT.md`
+- `reports/FINAL_MULTI_CAPTURE_HANDOVER_2026-11-29.md`
+- `reports/FINAL_PROJECT_AUDIT.md`
+- `reports/FINAL_QA_REPORT.md`
+- `reports/autonomous_integration_release_report.md`
+- `reports/project_status.md`
+
+Verification for these changes:
+
+- Python suite: **205 passed, 7 subtests passed**, with one non-failing
+  Starlette/httpx deprecation warning.
+- Flutter tests: **42 passed**; analyzer reported no issues; Dart formatting
+  checked 25 files with no changes; Flutter Web release build succeeded.
+  Flutter validation ran from a temporary Windows-local copy because the
+  Windows-mounted WSL launcher fails on CRLF support scripts. That temporary
+  copy has since been removed.
+- Relative Markdown links in 15 updated documents resolve.
+- `git diff --check` and the staged diff check passed.
+- The staged path set was checked against an explicit 21-path allowlist. No
+  PCAP/PCAPNG, raw Zeek or Suricata log, runtime log, backup, secret,
+  environment file, binary, or cache was staged.
+
+The feature and main branches were published with normal fast-forward-safe Git
+operations. After fetching origin, both remote refs were verified at the final
+report-update commit. The implementation/docs commit above is followed by this
+report-only verification update.
+
+The local untracked Zeek evidence directories listed above, PCAPs, generated
+logs, ignored backups, stash, and external backup remain preserved and
+unpublished.
