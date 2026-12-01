@@ -109,3 +109,30 @@ The publication set is limited to the approved Markdown reports, benign smoke
 client and reviewed smoke script, three lab run metadata/checksum pairs, the
 normalized lab analysis summary, and this report update. No PCAP or raw runtime
 log was staged.
+
+Published in commit `cd3194f838a2205a3ce79874fe875a15e8da8f6e`:
+
+- `reports/demo_checklist.md`
+- `reports/final_submission_guide.md`
+- `reports/phase2_integration_evaluation.md`
+- `simulations/beaconing/smoke_client.py`
+- `simulations/beaconing/smoke_test.sh`
+- `simulations/lab_beacon/lab_beacon_20261029_124452/RUN_INFO.txt`
+- `simulations/lab_beacon/lab_beacon_20261029_124452/SHA256SUMS`
+- `simulations/lab_beacon/lab_beacon_20261029_124656/RUN_INFO.txt`
+- `simulations/lab_beacon/lab_beacon_20261029_124656/SHA256SUMS`
+- `simulations/lab_beacon/lab_beacon_20261029_130240/RUN_INFO.txt`
+- `simulations/lab_beacon/lab_beacon_20261029_130240/SHA256SUMS`
+- `simulations/lab_beacon/lab_beacon_20261102_211623/analysis_summary.txt`
+- `reports/autonomous_integration_release_report.md` (audit update)
+
+The feature and main branches were both pushed with normal fast-forward-safe
+operations. After fetching origin, both remote refs matched the publication
+commit above. The release-report hash/details update that records this
+verification is committed and pushed separately.
+
+The following excluded local evidence remains untouched and untracked:
+`simulations/lab_sim/lab_sim_20261103_232117/zeek/`, `zeek-test/`,
+`zeek/baseline/`, and `zeek/baseline_zeek810_20261027/`. All local PCAPs and
+other generated logs under the audited simulation directories also remain
+unpublished.
