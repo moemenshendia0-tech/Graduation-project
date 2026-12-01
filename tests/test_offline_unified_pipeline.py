@@ -17,11 +17,11 @@ class OfflinePipelineTests(unittest.TestCase):
         self.config = self.root / "suricata.yaml"
         self.rules = self.root / "rules.txt"
         self.pcap.write_bytes(b"test capture bytes")
-        self.config.write_text("- file-store:\n    enabled: no\n", encoding="utf-8")
+        self.config.write_text("config", encoding="utf-8")
         self.rules.write_text("rules", encoding="utf-8")
         self.output = self.root / "run"
 
-    def mock_commands(self, command, cwd=None, timeout_seconds=pipeline.DEFAULT_COMMAND_TIMEOUT_SECONDS):
+    def mock_commands(self, command, cwd=None):
         command = [str(value) for value in command]
         if command[0] == "/fake/zeek" and "--version" in command:
             return "zeek version 8.test"
@@ -85,7 +85,6 @@ class OfflinePipelineTests(unittest.TestCase):
         self.assertIn("started_at_utc", saved)
         self.assertIn("finished_at_utc", saved)
         self.assertEqual(saved["alert_counts"], {"zeek": 0, "suricata": 0, "unified": 0, "project_findings": 0})
-        self.assertEqual(saved["configuration"]["suricata_file_store"], "explicitly_disabled")
         for key in ("zeek_alerts_json", "zeek_alerts_csv", "suricata_alerts_json",
                     "suricata_alerts_csv", "unified_json", "unified_csv", "project_findings_json"):
             artifact = saved["artifacts"][key]
@@ -96,7 +95,7 @@ class OfflinePipelineTests(unittest.TestCase):
         self.assertTrue((self.output / "unified/alerts.csv").is_file())
 
     def test_failed_engine_run_records_failure_manifest_and_stops_pipeline(self):
-        def fail_zeek(command, cwd=None, timeout_seconds=pipeline.DEFAULT_COMMAND_TIMEOUT_SECONDS):
+        def fail_zeek(command, cwd=None):
             if command[0] == "/fake/zeek" and "--version" in command:
                 return "zeek version 8.test"
             if command[0] == "/fake/suricata" and "--build-info" in command:
@@ -113,14 +112,6 @@ class OfflinePipelineTests(unittest.TestCase):
         self.assertIn("mock Zeek failure", saved["error"])
         self.assertFalse((self.output / "unified/alerts.json").exists())
 
-    def test_enabled_suricata_file_store_is_refused_before_any_output(self):
-        self.config.write_text("- file-store:\n    enabled: yes\n", encoding="utf-8")
-        with patch.object(pipeline.shutil, "which", side_effect=lambda name: f"/fake/{name}"):
-            with self.assertRaisesRegex(ValueError, "file-store preflight failed"):
-                pipeline.run_pipeline(self.pcap, self.output, suricata_config=self.config,
-                                      suricata_rules=self.rules)
-        self.assertFalse(self.output.exists())
-
     def test_nonempty_output_is_refused_without_overwriting_existing_file(self):
         self.output.mkdir()
         marker = self.output / "keep.txt"
@@ -130,23 +121,6 @@ class OfflinePipelineTests(unittest.TestCase):
                 pipeline.run_pipeline(self.pcap, self.output, suricata_config=self.config,
                                      suricata_rules=self.rules)
         self.assertEqual(marker.read_text(encoding="utf-8"), "preserve")
-
-    def test_command_timeout_is_bounded_and_does_not_leak_paths(self):
-        from subprocess import TimeoutExpired
-
-        with patch.object(pipeline.subprocess, "run",
-                          side_effect=TimeoutExpired(cmd="/private/path/zeek", timeout=3)) as run:
-            with self.assertRaisesRegex(RuntimeError, "timed out after 3 seconds: zeek") as raised:
-                pipeline.run(["/private/path/zeek", "-r", "private.pcap"], timeout_seconds=3)
-        self.assertNotIn("private", str(raised.exception))
-        self.assertEqual(run.call_args.kwargs["timeout"], 3)
-
-    def test_zero_command_timeout_is_rejected(self):
-        with patch.object(pipeline.shutil, "which", side_effect=lambda name: f"/fake/{name}"):
-            with self.assertRaisesRegex(ValueError, "positive number"):
-                pipeline.run_pipeline(self.pcap, self.output, suricata_config=self.config,
-                                      suricata_rules=self.rules, command_timeout_seconds=0)
-        self.assertFalse(self.output.exists())
 
     def test_missing_zeek_is_reported_before_output_creation(self):
         with patch.object(pipeline.shutil, "which", side_effect=lambda name: None if name == "zeek" else "/fake/suricata"):

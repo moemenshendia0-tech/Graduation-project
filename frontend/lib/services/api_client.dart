@@ -5,12 +5,10 @@ import 'package:http/http.dart' as http;
 
 import '../models/alert.dart';
 import '../models/alerts_page.dart';
-import '../models/capture.dart';
 import '../models/dashboard_stats.dart';
 import '../models/health_status.dart';
 import '../models/malware_analysis.dart';
 import '../models/malware_intelligence.dart';
-import '../models/network_analysis.dart';
 
 const defaultApiBaseUrl = 'http://127.0.0.1:8000';
 const apiBaseUrl = String.fromEnvironment(
@@ -44,16 +42,12 @@ class ApiClient {
     return HealthStatus.fromJson(json);
   }
 
-  Future<CaptureInventory> getCaptureInventory() async =>
-      CaptureInventory.fromJson(await _getJson('/api/captures'));
-
   Future<AlertsPage> getAlerts({
     int page = 1,
     int pageSize = 20,
     String? severity,
     String? sourceTool,
     String? query,
-    String? captureId,
   }) async {
     final parameters = <String, String>{
       'page': '$page',
@@ -61,20 +55,13 @@ class ApiClient {
       if (_hasValue(severity)) 'severity': severity!,
       if (_hasValue(sourceTool)) 'source_tool': sourceTool!,
       if (_hasValue(query)) 'q': query!,
-      if (_hasValue(captureId)) 'capture_id': captureId!,
     };
     final json = await _getJson('/api/alerts', queryParameters: parameters);
     return AlertsPage.fromJson(json);
   }
 
-  Future<Alert> getAlert(String alertId, {String? captureId}) async {
-    final parameters = <String, String>{
-      if (_hasValue(captureId)) 'capture_id': captureId!,
-    };
-    final json = await _getJson(
-      '/api/alerts/${Uri.encodeComponent(alertId)}',
-      queryParameters: parameters,
-    );
+  Future<Alert> getAlert(String alertId) async {
+    final json = await _getJson('/api/alerts/${Uri.encodeComponent(alertId)}');
     final alert = json['alert'];
     if (alert is! Map<String, dynamic>) {
       throw const ApiException('The API returned an invalid alert response.');
@@ -82,23 +69,8 @@ class ApiClient {
     return Alert.fromJson(alert);
   }
 
-  Future<DashboardStats> getStats({String? captureId}) async {
-    final parameters = <String, String>{
-      if (_hasValue(captureId)) 'capture_id': captureId!,
-    };
-    return DashboardStats.fromJson(
-      await _getJson('/api/stats', queryParameters: parameters),
-    );
-  }
-
-  Future<NetworkAnalysis> getNetworkAnalysis({String? captureId}) async {
-    final parameters = <String, String>{
-      if (_hasValue(captureId)) 'capture_id': captureId!,
-    };
-    return NetworkAnalysis.fromJson(
-      await _getJson('/api/network-analysis', queryParameters: parameters),
-    );
-  }
+  Future<DashboardStats> getStats() async =>
+      DashboardStats.fromJson(await _getJson('/api/stats'));
 
   Future<List<MalwareAnalysis>> getMalwareAnalyses({
     int page = 1,
@@ -126,58 +98,6 @@ class ApiClient {
         '/api/malware/analyses/${Uri.encodeComponent(analysisId)}',
       ),
     );
-  }
-
-  Future<MalwareAnalysis> runKaliStaticAnalysis(
-    String analysisId,
-    String relativePath,
-  ) async {
-    final path = relativePath.trim();
-    if (path.isEmpty ||
-        path.startsWith('/') ||
-        path.contains('\\') ||
-        path.split('/').any((part) => part == '..' || part == '.')) {
-      throw const ApiException(
-        'Enter a safe path relative to the configured static-analysis root.',
-        statusCode: 422,
-        code: 'sample_path_invalid',
-      );
-    }
-    final uri = Uri.parse(
-      '$_baseUrl/api/malware/analyses/${Uri.encodeComponent(analysisId)}/kali-static',
-    );
-    late final http.Response response;
-    try {
-      response = await _client
-          .post(
-            uri,
-            headers: const {
-              'Accept': 'application/json',
-              'Content-Type': 'application/json',
-            },
-            body: jsonEncode({'relative_path': path}),
-          )
-          .timeout(const Duration(minutes: 3));
-    } on TimeoutException {
-      throw const ApiException(
-        'Static inspection timed out. Check the backend and retry.',
-        code: 'static_analysis_timeout',
-      );
-    } on Exception catch (error) {
-      throw ApiException('Cannot reach the backend: $error');
-    }
-    final decoded = _decode(response);
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      final error = decoded['error'];
-      throw ApiException(
-        error is Map
-            ? error['message']?.toString() ?? 'Static analysis failed.'
-            : 'Static analysis failed.',
-        statusCode: response.statusCode,
-        code: error is Map ? error['code']?.toString() : null,
-      );
-    }
-    return MalwareAnalysis.fromJson(decoded);
   }
 
   Future<MalwareIntelRecord> lookupMalwareHash(String value) async {

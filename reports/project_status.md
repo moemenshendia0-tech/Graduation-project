@@ -1,48 +1,10 @@
 # Project Status and Evidence Register
 
-## SOC Dashboard audit addendum (2026-11-26)
-
-The separate `soc-dashboard-main` checkout is on `main` at `dcd5c211d728eb7d7c16fed7f724ab3140ceb552`. Its external local UI dataset (outside Git) contains 129 records (127 Suricata, 2 Zeek) and has no explicit row-level evidence-reference fields; it contains no records whose `source_tool` is `ProjectDetector`. This does not negate the separate 137-alert pipeline results documented elsewhere in this repository; those refer to different artifacts. The data files remain outside Git.
-
-The 2026-11-26 code audit fixed direct telemetry linking so blank or sentinel process, flow, and UID values cannot be treated as shared identifiers. DNS answer/destination links also require a non-empty value on both sides. Links remain record associations, not proof of causality. Later Python and isolated-copy Flutter results are recorded in `reports/FINAL_QA_REPORT.md` and `reports/CURRENT_VALIDATION_2026-11-29.md`. This addendum does not revise older dated status snapshots below.
-
-### Telemetry hardening follow-up (2026-11-27)
-
-The follow-up review tightened the prior correlation behavior: PID-only links are disabled because host/PID-namespace/process-lifetime metadata is not typed in the current telemetry schema. UID/flow links now require matching non-empty identifiers, matching `source_tool`, and an explicit common source-log path. Missing context suppresses the link. The schema has no typed capture ID, so reused relative source paths can still be ambiguous; use unique source paths and do not treat a returned link as confirmed attribution. DNS answer/destination IP equality is returned as `heuristic_indicator_match` only for valid IP values and network-connection events; it is not evidence of DNS causation or process attribution. Focused tests passed (55) and the full Python suite passed (168); later suite totals are recorded in `reports/FINAL_QA_REPORT.md`.
-
-### Static analysis workflow follow-up (2026-11-28)
-
-The local static-analysis CLI now emits bounded, normalized URL-host/domain/IP string candidates under `static_analysis.results.static_intelligence`. Each is explicitly `unverified_static_candidate` with `unassessed` confidence and a byte-offset locator tied to the computed sample SHA-256. These are not findings or observed network IOCs. The findings API provides exact normalized equality matches against a limited allowlist of telemetry fields as separate heuristic associations; it does not infer causality. The Malware Intelligence case detail view displays candidates and the empty-candidate state. The CLI remains the only file-analysis entry point; there is no UI upload or analysis-job API. YARA and fuzzy hashing remain unintegrated.
-
-### Final defense upgrade (2026-11-29)
-
-- Live loopback API rechecked: `/health` 200; `/api/stats` 129 alerts (Suricata 127, Zeek 2; high 1, medium 58, low 70); detail, filters, free-text search and 404 error behavior verified. The 129-alert source remains unchanged.
-- Dashboard refinements: unsupported `HISTORICAL PCAP · NOT LIVE` badge removed with no replacement; pipeline stage relabeled `RITA · OFFLINE ANALYSIS`; alert details expose parsed Suricata source-event fields and use "Unavailable in source"; activity chart uses adaptive time buckets and the companion card is "Dataset focus".
-- RITA status: a preserved offline RITA 4.8.2 result exists (0.968 beacon-SNI, 58 connections, 0 generic beacons) but there is no API/UI integration and the 129-alert bundle was not processed by RITA. MongoDB was not reachable during this review; preserved BSON dumps are the evidence. See `docs/evidence_inventory.md`.
-- Verification re-executed: Python 188 passed + 7 subtests; Flutter 47 tests passed; `flutter analyze` clean; formatting clean; release web build succeeded. See `reports/FINAL_QA_REPORT.md`.
-
-### Current-source hardening addendum (2026-11-29)
-
-The latest closure verified current source rather than the stale long-running port 8001 service. Python is now 199 passed + 7 subtests; Flutter is 54 tests passed, `flutter analyze` clean, and formatting clean. A fresh native release loaded against a current-source loopback API on port 8011 with no console errors or failed API requests; port 8001/8114 services were not modified. Backend hardening covered findings `alert_id`, telemetry batch limits, store symlink ancestors, structured DNS evidence, pipeline file-store preflight, and loopback-default keepalive. Frontend hardening covered web selection regions, hostname-drill-down label precision, and nullable network timestamps. See `reports/CURRENT_VALIDATION_2026-11-29.md` for VERIFIED / IMPLEMENTED / PARTIALLY IMPLEMENTED / BLOCKED / NOT IMPLEMENTED / NOT VERIFIED status labels and preserved-state confirmation.
-
-### Final multi-capture graduation state (2026-11-29)
-
-The completed local demo uses a 155-alert combined dataset with two distinct
-capture IDs: baseline (129 records; 127 Suricata + 2 Zeek) and Netmetria (26
-records; 22 Suricata + 4 Zeek). Combined sources are 149 Suricata + 6 Zeek with
-severity HIGH 1, MEDIUM 60, LOW 94. The 129-record legacy bundle remains
-supported and is the Suricata+Zeek subset of the separate 137-record artifact;
-neither the 137 artifact nor FormBook, Runner, or WebInvestigation captures are
-loaded into the combined release. All rows are alert records for investigation,
-not confirmed attacks. See `reports/FINAL_MULTI_CAPTURE_HANDOVER_2026-11-29.md`
-for provenance, verification results, and limits.
-
 ## 1. Purpose
 
 This document records the verified state of the Network Traffic Analysis
 & C2/Exfiltration Detection project. The Flutter Web blocker is resolved as
-recorded in Section 14 below; the final publication phase is tracked separately
-and raw evidence remains outside Git.
+recorded in Section 14 below; publication and full evidence review remain pending.
 
 It distinguishes observed evidence from interpretations and from work
 that has not yet been verified as complete.
@@ -64,7 +26,7 @@ that has not yet been verified as complete.
 - Suricata: 8.0.3
 - suricata-update: 1.3.7
 - RITA 4.8.2: available at `$HOME/tools/rita-v4.8.2/rita`; baseline Zeek 8.0.10 logs were imported into `soc_baseline_zeek810_20261027`. `show-beacons-sni` returned a score of 0.968 for source `10.11.26.183` and SNI `194.180.191.64` (58 connections). The executable is invoked by explicit path; PATH availability is not assumed.
-- MongoDB: reachable and verified on 2026-11-04 through the existing `rita-mongo` container; direct queries at that time confirmed the stored baseline `beaconSNI` result. As of the 2026-11-29 evidence review no MongoDB server was reachable, so the preserved `beaconSNI`/`uconn` BSON dumps are the queried evidence (0.968 score, 58 connections). The earlier outage affected the original partial lab Beacon run; that dataset has not been re-imported or analyzed.
+- MongoDB: reachable and verified on 2026-11-04 through the existing `rita-mongo` container. Direct queries confirmed the stored baseline `beaconSNI` result. The earlier outage affected the original partial lab Beacon run; that dataset has not been re-imported or analyzed.
 - NetworkMiner: not found in PATH during this review.
 - Wireshark GUI: not found in the current Ubuntu PATH; this does not establish
   whether it is installed on the Windows host.
@@ -154,7 +116,7 @@ Outstanding work:
 3. Preserve and re-verify PCAP hashes if captures are moved or replaced.
 4. Explain or regenerate the empty HTTP export only after identifying its intended filter and source command.
 5. Verify report-to-PCAP mapping and source evidence for each investigation.
-6. Reassess the partial Beacon dataset with RITA only after a MongoDB backend is reachable again; the preserved BSON dumps remain the evidence in the meantime. Do not claim a complete Beacon result unless the configured duration requirements and supporting evidence are satisfied.
+6. Reassess the partial Beacon dataset with RITA now that MongoDB is available; do not claim a complete Beacon result unless the configured duration requirements and supporting evidence are satisfied.
 7. Complete endpoint correlation and the outstanding DNS tunneling and data-exfiltration validation.
 8. Review files for sensitive content and accidental inclusion of PCAPs, executables, or large generated logs before publication.
 9. Review the final Git diff before any future staging, commit, or push.
@@ -217,37 +179,64 @@ The following reports and their evidence have been reviewed at different levels 
 
 ## 14. Flutter Web and Browser QA Update (2026-11-21)
 
-Historical 2026-11-21 QA: the native Windows copy passed Flutter analysis, 12 Flutter tests, release build, and browser checks against 129 alerts (see `reports/FINALIZATION_REPORT.md`, Section 14). This result predates the current Malware Intelligence source and is superseded by the source-matched 2026-11-28 QA record below, which reports 41 Flutter tests.
+The Flutter Web release build and browser integration checks have been completed in the native Windows QA copy. `flutter analyze` reported no issues, all 12 Flutter tests passed, and `flutter build web --release --dart-define=API_BASE_URL=http://127.0.0.1:8000` succeeded. In a real browser, the dashboard was verified against FastAPI and the local 129-alert dataset: search, combined filters, sorting, pagination, alert details, and backend-unavailable/retry recovery were exercised. See `reports/FINALIZATION_REPORT.md` Section 14 for observed results. These checks were not rerun during this documentation update.
 
 The earlier UNC shader-output failure is resolved by using a native Windows filesystem for the Flutter QA copy. The PCAP, 129-alert generated dataset, raw engine logs, and build output remain local and are excluded from publication. This update does not constitute a complete review or clearance of the entire `evidence/` directory; report and evidence provenance/content review remains a publication task.
 
-### Kali VM readiness review (2026-11-27)
+## 15. Detection Engineering and Isolated Lab Addendum (2026-11-22)
 
-The existing VirtualBox Kali VM uses Internal Network LabNet, has no shared folders or snapshots, and its snapshot folder is on C: with about 4.38 GiB free. After owner approval, clipboard and drag-and-drop were disabled and the VM was booted once to the Kali desktop. It remains running: the ACPI power-button request did not shut it down. Guest Properties report Kali 6.12.25-amd64 and Guest Additions 7.0.20_Debian; installed tools and no-egress isolation remain unverified. No sample was acquired or analyzed. Details are preserved in private QA notes outside Git; see `docs/isolated_malware_lab.md` for the supported workflow.
+This addendum records work added after the historical 129-alert baseline. The actual branch is `feature/malware-intelligence`; HEAD is the merged `9d8c4dd` commit. Existing local Codex work remains unstaged and includes the Phase 1/2 changes described in the current Git status. No existing evidence, captures, or generated outputs were modified during this addendum.
 
+The committed NET-001 through NET-006 Zeek-log heuristics remain in
+`scripts/detect_network_anomalies.py`. New NET-007 through NET-012 project
+findings are generated separately by `scripts/detect_project_findings.py` and
+merged alongside the original adapter alerts. They carry
+`source_tool=ProjectDetector`, `alert_origin=project_generated`, rule IDs,
+evidence references, and related-event records. Existing Zeek-log heuristic
+records keep `source_tool=Zeek` but are identified as project-generated;
+Suricata records are marked as engine alerts. This separation avoids
+describing the two existing NET-005 heuristics as native Zeek notices. The
+existing 129-alert bundle under `analysis/final-demo-run-20261121/` has not
+been replaced or regenerated and does not contain the new NET-007 through
+NET-012 findings.
 
-## Final gap-closure update - 2026-11-28
+Saved Zeek logs were evaluated read-only in memory with the new rules. The
+controlled benign lab produced NET-007 and NET-008 candidates; the DNS
+complexity result is a known false-positive mode, and the port-sweep finding
+matches the simulation's intended Nmap activity. The August and October saved
+exercise logs produced file/network timeline candidates, but their source
+PCAPs were not found in the current local PCAP inventory. Therefore these
+results are log-level regression checks, not independent capture provenance
+or detection-quality validation. See `reports/detection_coverage_matrix.md`
+for exact per-log rule counts and limits.
 
-**Delivery verdict: Ready for demonstration with documented limitations.** The local demo is historical PCAP analysis, not live monitoring. Current read-only HTTP checks against the already-running local API on `127.0.0.1:8000` returned `/health` 200 and 129 alert records (Suricata 127, Zeek 2; ProjectDetector 0); the dashboard web server on `127.0.0.1:8111` returned HTTP 200. Existing isolated Edge browser evidence verifies the Malware Intelligence flow with two harmless `synthetic_fixture` records, candidate/hash/evidence rendering, heuristic-only association labeling, missing-provider-key behavior, loading/error/retry/empty states, and no horizontal overflow at 390x844, 768x1024, and 1440x960. It does not establish that the browser dashboard rendered the separate 137-alert bundle or ProjectDetector results.
+Python verification: `.venv/bin/python -m pytest -q` passed 98 tests and 7
+subtests, with one Starlette/httpx deprecation warning. Focused detector,
+adapter, and pipeline tests passed 16/16. Flutter `test` passed all 12 tests,
+and `flutter analyze` reported no issues after model/detail support was added
+for alert origin, evidence references, and related events. Flutter release
+build and browser integration were not rerun after those dashboard source
+changes; the prior QA-copy results apply to the earlier source state only.
 
-The 137-alert file was independently verified read-only in its private phase2 integration directory (outside Git), SHA-256 `9f21296629cd687b7ae94900a451aafa4665a777436ef2555fab30d6afcdfdab`: Suricata 127, Zeek 2, ProjectDetector 8 (NET-007 x7, NET-009 x1). The two NET-005 alerts are Zeek records. All 137 rows are unique by canonical JSON; the engine-only subset exactly matches the 129-row historical bundle. The running API remains pointed at the separate 129-alert file. See `reports/FINAL_QA_REPORT.md`, `reports/requirement_traceability_matrix.md`, and `docs/FINAL_DEMO_GUIDE.md` for evidence and boundaries.
+The proposed isolated malware lab architecture is documented in
+`docs/isolated_malware_lab.md`. It is a design only: no sample downloads,
+sample execution, dynamic analysis, or automated VM isolation controls are
+implemented. MalwareBazaar remains metadata-only.
 
-No application or backend changes were needed for this closure. After the substantive report additions, the Python suite was rerun: 173 passed plus 7 subtests, with one existing deprecation warning; all four Draft 2020-12 schemas passed self-validation, and `git diff --check` passed after final path/wording-only documentation edits. Flutter's 41 tests, analyze, format, release build, and browser QA are recorded from the 2026-11-28 isolated QA run and were not repeated because Flutter source did not change. MalwareBazaar live credentialed success remained unverified in this 2026-11-28 snapshot (no key configured then); a credentialed metadata-only lookup succeeded on 2026-11-29. No sample execution or sandbox is implemented; Kali guest tool inventory/no-egress remains blocked. The API is unauthenticated and must stay loopback-only. Existing external alert and analysis-store hashes were rechecked and remained unchanged.
+## 16. Final Completion and Runtime Verification (2026-11-25)
 
-### Final gap-closure verification — 2026-11-28
+The latest local bundle at `$HOME/malware-lab-data/phase2/final-detection-integration-20261122T160830Z/unified/alerts.json` was verified with 137 alerts: Suricata 127, Zeek-log adapter 2, and ProjectDetector 8. Total rule counts are NET-005 2 (Zeek-log adapter), NET-007 7 (ProjectDetector), and NET-009 1 (ProjectDetector). Severity counts are high 1, medium 59, low 77. This local bundle is distinct from the earlier 129-alert output, which remains historical and was not overwritten. No PCAP pipeline or simulation was rerun for this verification.
 
-The full Python suite was run again with cache and bytecode writes disabled: **173 passed, 7 subtests passed**, with one non-failing Starlette/httpx deprecation warning. All four JSON Schemas passed Draft 2020-12 self-validation. The current API at `127.0.0.1:8000` returned health 200 and 129 alerts (Suricata 127, Zeek 2, ProjectDetector 0); loopback CORS for the served origin `http://127.0.0.1:8111` returned the matching allow-origin header. A valid synthetic hash lookup returned 503 because the running API process has no MalwareBazaar key; no provider request was sent. Its analysis list returned two `synthetic_fixture` cases.
+The API already running on port 8001 returned HTTP 200 from `/health`, `/api/stats`, `/api/alerts`, and `/openapi.json`; CORS preflight for `http://127.0.0.1:8090` also returned HTTP 200 with that exact origin allowed. The live malware analysis list returned HTTP 503 because `MALWARE_ANALYSIS_STORE_PATH` is unset in the process. MalwareBazaar metadata lookup returned its sanitized `malwarebazaar_auth_required` response because the key is not configured; no live upstream request was made. The running process binds `0.0.0.0:8001` inside WSL and is unauthenticated. Windows showed a forwarded `127.0.0.1:8001` listener, but external LAN reachability was not verified; use loopback binding for a local demo.
 
-All 33 non-generated Flutter source/configuration files matched the isolated QA copy; the recorded 41 Flutter tests, analyze, format, release build, and Malware Intelligence browser checks therefore remain applicable. A new dashboard-control browser run was not possible in this session: Playwright/Selenium were absent, the computer-use helper failed to initialize, and the isolated Edge launch request was rejected by the execution policy. Prior screenshots remain documented in the overnight handoff, but do not cover all Dashboard source/severity filters, sorting, pagination, alert detail, and CSV export together. The 137-alert artifact is still separate from the live 129-alert API.
+The current Flutter `lib`, `test`, and `web` sources and dependency files matched the existing Windows QA source. A new isolated QA scratch copy passed Dart formatting (18 files, zero changes), Flutter analysis (no issues), all 22 Flutter tests, and a Flutter 3.50.1 Web release build targeting API port 8001. The exact new build was served on loopback port 8091 and checked in a browser: it showed the connected state, all 137 alerts, source and severity totals, and two results for a `NET-005` search. Alert details rendered. Malware Intelligence navigation rendered the unavailable/retry state due to the missing store.
 
-### Final closure verification (2026-11-29)
+## 16. Malware Intelligence Completion QA (2026-11-25)
 
-This update supersedes earlier readiness claims where they conflict, while keeping the historical entries intact. Final charcoal/lime theme constants are wired into the Flutter app; the radial glow was moved from an HTML-only background to an actual Flutter page background because the opaque Scaffold hid the HTML glow. Lime button text contrast was adjusted. Font families are set to Space Grotesk and JetBrains Mono with local fallbacks, but font files are not bundled.
+The latest Malware Intelligence changes passed Flutter formatting (19 files, zero changes), `flutter analyze`, and all 28 Flutter tests using Flutter 3.50.1 / Dart 3.14.0 in an isolated Windows-native scratch copy. A release build configured with `API_BASE_URL=http://127.0.0.1:8001` succeeded and was served at `http://127.0.0.1:8092/`. In Chrome, the dashboard showed 137 alerts with the expected source/severity totals; Malware Intelligence displayed the hash lookup, missing MalwareBazaar key setup guidance, and the missing analysis-store state.
 
-Fresh checks: Python full suite **188 passed + 7 subtests** (one non-failing Starlette/httpx deprecation warning), reconfirmed on 2026-11-29; Flutter 3.50.1 / Dart 3.14.0 QA copy at `frontend/build/final-closure-qa-20261129T`: analyze clean, **47 tests passed (recorded in the Windows QA copy; not re-executed in the 2026-11-29 WSL documentation reconciliation)**, format 22 files with no changes. All four JSON schemas passed Draft 2020-12 validation; `git diff --check` passed.
+The running API on port 8001 was not restarted or reconfigured. Its health endpoint remained HTTP 200, while the existing process still lacks `MALWAREBAZAAR_AUTH_KEY` and `MALWARE_ANALYSIS_STORE_PATH`; therefore metadata lookup and local case listing are not activated in that process. No external MalwareBazaar request or real sample analysis was performed. Python tests passed (114 tests and 7 subtests), all four Draft 2020-12 schemas self-validated, Python source compilation passed, and OpenAPI advertises the typed MalwareBazaar response envelope. Start a separate API process with the documented environment variables only after the owner obtains the key and chooses to activate the configuration.
 
-The existing API on `127.0.0.1:8001` returned health 200 and 129 alerts (Suricata 127, Zeek 2; high 1, medium 58, low 70). The historical alert file hash remained `926cdfa54109e3c6e3e6f1858690f77aff1630cc4d9b197806e85dd74a096187`. No evidence file or API service was changed. A credentialed, metadata-only MalwareBazaar lookup through the local API returned HTTP 200 with a provider match on 2026-11-29; the key stayed backend-only and was not placed in Flutter or the repository. Earlier "unverified/no-key" statements describe the 2026-11-28 snapshot and are superseded.
+Python verification passed 110 tests and 7 subtests with one Starlette/httpx deprecation warning. All four Draft 2020-12 schemas self-validated, and AST parsing found no syntax errors in 31 API/script/test Python files. The eight ProjectDetector records have non-empty row-level `evidence_refs`; all 129 carried-forward historical records have evidence text but no top-level `evidence_refs` array. The API exposes those source evidence fields in its alert responses.
 
-Two release attempts are recorded and differ. **Earlier WSL-UNC build — failed (historical):** `frontend/build/final-closure-qa-20261129T/release-web-final-20261129T` failed with exit 1 because Windows SDK ACL operations failed on the WSL UNC output for `MaterialIcons-Regular.otf` and shader files; icon font subsetting then failed. That directory is partial and is not a release.
-
-**Later Windows-native build and browser QA — succeeded (2026-11-29):** a fresh release built from a Windows-native source copy was served on loopback at `http://127.0.0.1:8114/` and pointed at the API at `http://127.0.0.1:8001`. In a real browser it showed 129 alerts (Suricata 127, Zeek 2; 1 High, 58 Medium, 70 Low) and verified search, source/severity/rule filters, sorting, pagination, alert details, and CSV export with 129 data rows, with no console errors or failed requests. The `127.0.0.1:8106` server still returns HTTP 200 but serves an earlier build; it is not the verified release. Browser evidence for the separate 137-alert artifact is not claimed. See `reports/FINAL_QA_REPORT.md` for commands and details.
+VirtualBox inspection found one powered-off Kali VM on an internal network, with no snapshots. Bidirectional clipboard and drag-and-drop and USB are enabled; therefore the VM does not pass the sample-isolation gate. No sample was downloaded or executed, and no static or dynamic analysis of a real sample was performed in this completion pass. The report and checklist are in `reports/final_submission_guide.md` and `reports/demo_checklist.md`. This task did not review the entire `evidence/` directory for public release.

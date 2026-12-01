@@ -327,3 +327,22 @@ Every finding must distinguish:
 - **Confirmed conclusion:** Supported by sufficient evidence for the specific claim.
 
 Never promote a hypothesis to a confirmed conclusion solely because an IDS alert fired, a domain looks suspicious, a connection occurred after a download, a file contains suspicious strings, or a transfer has a large byte count.
+
+## 9. Implemented Project Finding Rules (2026-11-22)
+
+The existing Zeek-log adapter retains NET-001 through NET-006 for executable-download observations, repeated POSTs, periodic connections, large client-to-server transfers, repeated DNS queries, and PE file observations. The separate `scripts/detect_project_findings.py` rule layer adds:
+
+| Rule | Observation | Evidence and limits |
+|---|---|---|
+| NET-007 | DNS query count/rate, unique first-label count, first-label length, and Shannon entropy | Configurable candidate thresholds; suffix grouping uses the final two labels and is not public-suffix aware. This is not a DNS-tunnel verdict. |
+| NET-008 | Distinct destination ports by source within a configurable window | Zeek connection rows only; does not prove a SYN scan or failed attempts. |
+| NET-009 | IPC$/ADMIN$ share paths and selected RPC share/service-manager operations | Protocol observations; does not prove remote execution, lateral movement, or malicious intent. |
+| NET-010 | Zeek `sni_matches_cert=F` | Only explicit mismatch metadata is flagged; missing certificate telemetry is not treated as mismatch. |
+| NET-011 | Exact match to an explicitly supplied local IOC document | The file must identify provider, source reference, and retrieval time. No live lookup occurs. A match does not prove execution or compromise. |
+| NET-012 | HTTP executable response UID/FUID → Zeek file observation → same-host later connection | Carries valid observed file hashes when present and event references. Temporal linkage does not establish process causation. |
+
+Defaults in the implementation are operational triage values, not universal thresholds. They were evaluated in memory against saved Zeek logs; the captures were not reprocessed. Current outputs for NET-007 through NET-012 were: baseline (7 NET-007, 1 NET-009), controlled benign lab simulation (1 NET-007, 1 NET-008), partial lab Beacon (none), Netmetria (5 NET-009), WebInvestigation (none), August exercise logs (10 NET-007, 2 NET-009, 1 NET-012), and October exercise logs (9 NET-007, 1 NET-009, 1 NET-012). The benign simulation triggering DNS complexity confirms a false-positive mode. These observations do not establish precision or recall; the threat-intelligence rule was exercised only with a synthetic mocked indicator, and the TLS mismatch rule had no positive record in the reviewed saved logs. The source PCAPs for the August/October exercises were not found in the local PCAP inventory, so their publisher provenance is not independently established here.
+
+The existing NET-001 through NET-006 detector was also evaluated in memory on those saved logs. Counts by capture were: baseline (2 NET-005); benign lab simulation (1 NET-002, 2 NET-003); partial Beacon (1 NET-003); Netmetria (2 NET-003, 2 NET-005); WebInvestigation (1 NET-003); August exercise logs (1 NET-001, 14 NET-002, 14 NET-003, 1 NET-005); October exercise logs (1 NET-001, 1 NET-005). Rules not listed produced no finding for that saved log set. The benign lab POST and periodic findings are expected false-positive examples for broad heuristics. In particular, the current detector thresholds are not a calibrated classifier and need benign/suspicious comparisons before severity or confidence is raised.
+
+Project-generated findings are carried separately from Suricata engine alerts. Existing Zeek-log adapter findings retain `source_tool=Zeek` and are annotated `alert_origin=project_generated`; Suricata records have `alert_origin=engine_alert`; new rules use `source_tool=ProjectDetector`. The existing 129-alert validation output has not been replaced or regenerated with these findings. Severity and confidence are separate fields and must not be combined into a verdict.

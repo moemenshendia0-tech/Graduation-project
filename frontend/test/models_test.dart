@@ -1,28 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:network_traffic_dashboard/models/alert.dart';
 import 'package:network_traffic_dashboard/models/alerts_page.dart';
-import 'package:network_traffic_dashboard/models/capture.dart';
 import 'package:network_traffic_dashboard/models/dashboard_stats.dart';
 import 'package:network_traffic_dashboard/models/malware_analysis.dart';
 
 void main() {
-  test('correlation model distinguishes absent matching from empty result', () {
-    final unavailable = MalwareCorrelations.fromJson({
-      'findings': [],
-      'event_relationships': [],
-    });
-    final completedWithoutMatches = MalwareCorrelations.fromJson({
-      'findings': [],
-      'event_relationships': [],
-      'indicator_matches': [],
-    });
-
-    expect(unavailable.indicatorMatchingAvailable, isFalse);
-    expect(unavailable.indicatorMatches, isEmpty);
-    expect(completedWithoutMatches.indicatorMatchingAvailable, isTrue);
-    expect(completedWithoutMatches.indicatorMatches, isEmpty);
-  });
-
   test('Alert parses the unified schema and preserves evidence as a string', () {
     const evidence =
         '{"source_tool":"Suricata","signature":"HTTP signature","protocol":"TCP","category":"Potentially Bad Traffic","http_url":"http://example.test/path","hostname":"example.test","src_port":51515,"flow_id":8899}';
@@ -49,9 +31,6 @@ void main() {
       'related_events': [
         {'uid': 'C1', 'evidence_ref': 'zeek/conn.log#uid=C1'},
       ],
-      'capture_id': 'cap-baseline',
-      'capture_sha256': 'a' * 64,
-      'analysis_run_id': 'run-1',
     });
 
     expect(alert.alertId, 'alert-000001');
@@ -73,44 +52,7 @@ void main() {
     expect(alert.matchesSearch('example.test'), isTrue);
     expect(alert.matchesSearch('flow_id'), isTrue);
     expect(alert.matchesSearch('8899'), isTrue);
-    expect(alert.captureId, 'cap-baseline');
-    expect(alert.captureSha256, 'a' * 64);
-    expect(alert.matchesSearch('cap-baseline'), isTrue);
   });
-
-  test(
-    'CaptureInventory parses provenance and keeps missing counts distinct',
-    () {
-      final inventory = CaptureInventory.fromJson({
-        'captures': [
-          {
-            'capture_id': 'cap-a',
-            'capture_name': 'Capture A',
-            'source_kind': 'historical_offline',
-            'capture_sha256': 'a' * 64,
-            'stats': {'total_alerts': 3},
-          },
-          {'capture_id': 'cap-b', 'stats': {}},
-        ],
-        'unassigned_alert_count': 1,
-      });
-
-      expect(inventory.hasMultipleCaptures, isTrue);
-      expect(inventory.totalAlerts, 3);
-      expect(inventory.unassignedAlertCount, 1);
-      expect(inventory.captures.first.displayName, 'Capture A');
-      expect(
-        inventory.captures.first.provenanceSummary,
-        contains('historical_offline'),
-      );
-      expect(
-        inventory.captures.first.provenanceSummary,
-        contains('aaaaaaaaaaaa'),
-      );
-      expect(inventory.captures.last.alertCountAvailable, isFalse);
-      expect(inventory.captures.last.displayName, 'cap-b');
-    },
-  );
 
   test('AlertsPage parses the list envelope and pagination', () {
     final page = AlertsPage.fromJson({
@@ -143,14 +85,6 @@ void main() {
     expect(page.alerts.single.matchesSearch('wpad.example.test'), isFalse);
   });
 
-  test('DashboardStats marks missing metric maps as unavailable', () {
-    final stats = DashboardStats.fromJson({
-      'stats': {'total_alerts': 3},
-    });
-    expect(stats.totalAlertsAvailable, isTrue);
-    expect(stats.severityCountsAvailable, isFalse);
-    expect(stats.sourceCountsAvailable, isFalse);
-  });
   test('DashboardStats parses real summary count maps', () {
     final stats = DashboardStats.fromJson({
       'stats': {

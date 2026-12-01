@@ -28,10 +28,6 @@ class Alert {
     required this.detectionEngine,
     required this.evidenceRefs,
     required this.relatedEvents,
-    this.captureId = '',
-    this.captureSha256 = '',
-    this.analysisRunId = '',
-    this.sourceFields = const {},
   });
 
   final String alertId, timestampUtc, ruleId, ruleName, severity, confidence;
@@ -40,11 +36,8 @@ class Alert {
   final String uid, correlation, relatedRuleId, relatedFuid, relatedUid;
   // Evidence stays a string; structured values are read only when valid JSON.
   final String evidence, sourceTool, alertOrigin, detectionEngine;
-  final String captureId, captureSha256, analysisRunId;
   final List<String> evidenceRefs;
   final List<Map<String, dynamic>> relatedEvents;
-  // Structured source event fields when evidence is a JSON object.
-  final Map<String, dynamic> sourceFields;
 
   factory Alert.fromJson(Map<String, dynamic> json) {
     final evidence = _string(json['evidence']);
@@ -80,19 +73,8 @@ class Alert {
       detectionEngine: _string(json['detection_engine']),
       evidenceRefs: _stringList(json['evidence_refs']),
       relatedEvents: _eventList(json['related_events']),
-      captureId: _string(json['capture_id']),
-      captureSha256: _string(json['capture_sha256']),
-      analysisRunId: _string(json['analysis_run_id']),
-      sourceFields: fields,
     );
   }
-
-  String sourceField(String name) {
-    final value = sourceFields[name];
-    return value == null ? '' : value.toString();
-  }
-
-  bool get hasSourceFields => sourceFields.isNotEmpty;
 
   DateTime? get parsedTimestamp => DateTime.tryParse(timestampUtc);
 
@@ -123,9 +105,6 @@ class Alert {
       relatedUid,
       alertOrigin,
       detectionEngine,
-      captureId,
-      captureSha256,
-      analysisRunId,
       ...evidenceRefs,
       evidence,
       jsonEncode(relatedEvents),
