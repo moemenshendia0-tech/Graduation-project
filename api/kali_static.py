@@ -1,0 +1,253 @@
+"""Bounded read-only static inspection through the installed Kali WSL distro.
+
+This module accepts only a path relative to an operator-configured root and
+invokes a fixed allowlist through ``wsl.exe`` without a shell. Kali WSL is
+network-connected and is not a sandbox. No tool extracts or executes samples.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+import selectors
+import shutil
+import stat
+import subprocess
+import time
+from pathlib import Path, PurePosixPath
+from typing import Any
+
+MAX_SAMPLE_BYTES = 64 * 1024 * 1024
+MAX_TOOL_OUTPUT_BYTES = 24 * 1024
+TOOL_TIMEOUT_SECONDS = 12
+HOST_TIMEOUT_SECONDS = TOOL_TIMEOUT_SECONDS + 3
+SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
+
+
+class KaliStaticError(ValueError):
+    def __init__(self, code: str, message: str, status_code: int = 422):
+        self.code = code
+        self.message = message
+        self.status_code = status_code
+        super().__init__(message)
+
+
+# Tool name -> fixed executable, version arguments, and inspection arguments.
+# Archive scanning is explicitly disabled; no extraction or rule download occurs.
+TOOLS: dict[str, tuple[str, tuple[str, ...], tuple[str, ...]]] = {
+    "file": ("/usr/bin/file", ("--version",), ("--brief", "--")),
+    "strings": ("/usr/bin/strings", ("--version",), ("--bytes=5", "--")),
+    "readelf": ("/usr/bin/readelf", ("--version",), ("-h", "-S", "-d", "--")),
+    "objdump": ("/usr/bin/objdump", ("--version",), ("-f", "-p", "--")),
+    "exiftool": ("/usr/bin/exiftool", ("-ver",), ("-json", "-FileName", "-FileSize", "-FileType", "-MIMEType", "-SHA256", "--")),
+    "yara": ("/usr/bin/yara", ("--version",), ()),
+    "ssdeep": ("/usr/bin/ssdeep", ("-V",), ()),
+    "clamscan": ("/usr/bin/clamscan", ("--version",), ("--no-summary", "--scan-archive=no", "--max-filesize=64M", "--max-scansize=64M", "--stdout")),
+    "capa": ("/usr/bin/capa", ("--version",), ()),
+    "binwalk": ("/usr/bin/binwalk", ("--help",), ("--quiet",)),
+}
+
+
+def _analysis_root() -> Path:
+    raw = os.environ.get("KALI_STATIC_ANALYSIS_ROOT", "").strip()
+    if not raw:
+        raise KaliStaticError("static_root_unconfigured", "Kali static-analysis root is not configured", 503)
+    root = Path(raw).expanduser()
+    if not root.is_absolute() or root.is_symlink() or not root.is_dir():
+        raise KaliStaticError("static_root_invalid", "Kali static-analysis root is unavailable or invalid", 503)
+    return root.resolve(strict=True)
+
+
+def _resolve_sample(relative_path: str) -> Path:
+    if not isinstance(relative_path, str) or not relative_path or len(relative_path) > 512:
+        raise KaliStaticError("sample_path_invalid", "A relative sample path is required")
+    if "\\" in relative_path or "\x00" in relative_path:
+        raise KaliStaticError("sample_path_invalid", "The sample path must be a safe relative path")
+    rel = PurePosixPath(relative_path)
+    if rel.is_absolute() or any(part in {"", ".", ".."} for part in rel.parts):
+        raise KaliStaticError("sample_path_invalid", "The sample path must stay within the configured analysis root")
+
+    root = _analysis_root()
+    candidate = root.joinpath(*rel.parts)
+    cursor = root
+    for part in rel.parts:
+        cursor = cursor / part
+        try:
+            if stat.S_ISLNK(cursor.lstat().st_mode):
+                raise KaliStaticError("sample_path_invalid", "Symbolic-link sample paths are not allowed")
+        except FileNotFoundError as exc:
+            raise KaliStaticError("sample_not_found", "The selected sample is unavailable") from exc
+    try:
+        resolved = candidate.resolve(strict=True)
+        resolved.relative_to(root)
+        info = resolved.stat()
+    except (OSError, ValueError) as exc:
+        raise KaliStaticError("sample_path_invalid", "The selected sample is unavailable or outside the configured root") from exc
+    if not stat.S_ISREG(info.st_mode):
+        raise KaliStaticError("sample_path_invalid", "The selected sample must be a regular file")
+    if info.st_size <= 0 or info.st_size > MAX_SAMPLE_BYTES:
+        raise KaliStaticError("sample_size_invalid", "The selected sample must be between 1 byte and 64 MiB")
+    return resolved
+
+
+def _hash_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as source:
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _safe_child_environment() -> dict[str, str]:
+    # Do not pass API credentials or WSLENV propagation into the guest process.
+    return {
+        key: value
+        for key, value in os.environ.items()
+        if key.casefold() != "wslenv"
+        and not any(marker in key.casefold() for marker in ("key", "token", "secret", "password", "credential"))
+    }
+
+
+def _run(executable: str, args: tuple[str, ...], sample_path: str | None = None) -> dict[str, Any]:
+    wsl = shutil.which("wsl.exe")
+    if not wsl:
+        return {"status": "unavailable", "output": "wsl.exe is unavailable in the backend environment"}
+    command = [
+        wsl, "-d", "kali-linux", "--", "/usr/bin/timeout", "--signal=TERM",
+        "--kill-after=1", f"{TOOL_TIMEOUT_SECONDS}s", executable, *args,
+    ]
+    if sample_path is not None:
+        command.append(sample_path)
+    try:
+        process = subprocess.Popen(
+            command,
+            cwd=os.environ.get("KALI_STATIC_WORKDIR") or None,
+            env=_safe_child_environment(),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            bufsize=0,
+            start_new_session=True,
+            shell=False,
+        )
+    except OSError:
+        return {"status": "unavailable", "output": "The configured Kali WSL invocation is unavailable"}
+
+    assert process.stdout is not None
+    output = bytearray()
+    output_limited = False
+    deadline = time.monotonic() + HOST_TIMEOUT_SECONDS
+    selector = selectors.DefaultSelector()
+    selector.register(process.stdout, selectors.EVENT_READ)
+    try:
+        while selector.get_map():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                process.kill()
+                process.wait()
+                return {"status": "timeout", "output": f"Tool exceeded {TOOL_TIMEOUT_SECONDS}s timeout"}
+            for key, _ in selector.select(min(remaining, 0.25)):
+                chunk = os.read(key.fd, 4096)
+                if not chunk:
+                    selector.unregister(key.fileobj)
+                    continue
+                room = MAX_TOOL_OUTPUT_BYTES - len(output)
+                output.extend(chunk[:max(0, room)])
+                if len(chunk) > room:
+                    output_limited = True
+                    process.kill()
+                    break
+            if output_limited:
+                break
+        return_code = process.wait(timeout=max(0.1, deadline - time.monotonic()))
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
+        return {"status": "timeout", "output": f"Tool exceeded {TOOL_TIMEOUT_SECONDS}s timeout"}
+    finally:
+        selector.close()
+        process.stdout.close()
+
+    if return_code in {124, 137}:
+        return {"status": "timeout", "output": f"Tool exceeded {TOOL_TIMEOUT_SECONDS}s timeout"}
+    text = bytes(output).decode("utf-8", errors="replace")
+    if sample_path:
+        text = text.replace(sample_path, "<selected-sample>")
+    text = text.replace("\r\n", "\n")
+    return {
+        "status": "output_limit" if output_limited else "complete" if return_code == 0 else "tool_error",
+        "exit_code": return_code,
+        "output": text,
+        "output_truncated": output_limited,
+    }
+
+
+def inspect_sample(relative_path: str, expected_sha256: str) -> dict[str, Any]:
+    """Run allowlisted metadata tools and verify the input remains unchanged."""
+    if not SHA256_RE.fullmatch(expected_sha256):
+        raise KaliStaticError("sample_hash_invalid", "The analysis record does not contain a valid SHA-256")
+    path = _resolve_sample(relative_path)
+    before = _hash_file(path)
+    if before != expected_sha256:
+        raise KaliStaticError("sample_hash_mismatch", "The selected file does not match the analysis record", 409)
+
+    wsl = shutil.which("wsl.exe")
+    if not wsl:
+        raise KaliStaticError("kali_wsl_unavailable", "Kali WSL invocation is unavailable", 503)
+
+    results: dict[str, Any] = {}
+    versions: dict[str, Any] = {}
+    limitations = [
+        "Kali WSL has network connectivity and is not an isolated malware sandbox.",
+        "Static tool output is descriptive evidence only; it is not a malware verdict.",
+        "No sample was executed, extracted, uploaded, or sent to a provider.",
+        "YARA is reported without scanning because no project rules are configured.",
+        "capa is unavailable unless a reviewed, locally supplied installation is present.",
+        "ClamAV signature availability is not changed or refreshed by this workflow.",
+    ]
+    for name, (executable, version_args, inspection_args) in TOOLS.items():
+        version = _run(executable, version_args)
+        if version.get("status") == "complete":
+            version_line = next((line.strip() for line in version.get("output", "").splitlines() if line.strip()), "Version unavailable")
+            version = {"status": "available", "output": version_line[:200]}
+        else:
+            version = {"status": "unavailable", "output": "Tool is not installed or could not be queried"}
+        versions[name] = version
+        if name == "yara":
+            results[name] = {
+                "status": "not_run" if version["status"] == "available" else "unavailable",
+                "output": "No reviewed local YARA rule set is configured" if version["status"] == "available" else "YARA is not installed in Kali WSL",
+            }
+        elif version["status"] != "available":
+            results[name] = version
+        else:
+            inspection = _run(executable, inspection_args, str(path))
+            if name == "clamscan" and "no supported database files" in inspection.get("output", "").casefold():
+                results[name] = {
+                    "status": "unavailable",
+                    "output": "No local ClamAV signature database is available; no scan result can be provided.",
+                }
+            else:
+                results[name] = inspection
+
+    after = _hash_file(path)
+    if after != before:
+        raise KaliStaticError("sample_changed_during_analysis", "The selected file changed during analysis", 409)
+    statuses = {result.get("status") for result in results.values()}
+    return {
+        "status": "complete" if statuses <= {"complete", "not_run"} else "partial",
+        "sample_sha256_before": before,
+        "sample_sha256_after": after,
+        "tools": results,
+        "tool_versions": versions,
+        "limitations": limitations,
+        "execution_policy": {
+            "network_access_from_guest": "available; not isolated",
+            "sample_execution": "prohibited and not performed",
+            "payload_extraction": "disabled",
+            "archive_scanning": "disabled",
+            "timeout_seconds_per_tool": TOOL_TIMEOUT_SECONDS,
+            "max_output_bytes_per_tool": MAX_TOOL_OUTPUT_BYTES,
+        },
+    }

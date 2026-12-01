@@ -73,6 +73,48 @@ def test_stats_counts_total_severity_source_and_rules(client):
     }
 
 
+def test_network_analysis_counts_match_alert_filters(client):
+    response = client[0].get("/api/network-analysis")
+    body = response.json()["network_analysis"]
+
+    assert response.status_code == 200
+    assert body["scope"]["total_alerts"] == 3
+    assert body["scope"]["source_counts"] == {"Suricata": 2, "Zeek": 1}
+    assert body["source_ips"] == [
+        {"value": "10.0.0.1", "alert_count": 2, "percent_of_total": 66.67},
+        {"value": "10.0.0.2", "alert_count": 1, "percent_of_total": 33.33},
+    ]
+    assert body["destination_ips"] == [
+        {"value": "203.0.113.20", "alert_count": 2, "percent_of_total": 66.67},
+        {"value": "203.0.113.10", "alert_count": 1, "percent_of_total": 33.33},
+    ]
+    assert body["protocols"] == []
+    assert body["hostnames"] == []
+    assert body["pairs"] == [
+        {
+            "source_ip": "10.0.0.1",
+            "destination_ip": "203.0.113.10",
+            "alert_count": 1,
+        },
+        {
+            "source_ip": "10.0.0.1",
+            "destination_ip": "203.0.113.20",
+            "alert_count": 1,
+        },
+        {
+            "source_ip": "10.0.0.2",
+            "destination_ip": "203.0.113.20",
+            "alert_count": 1,
+        },
+    ]
+    for row in body["source_ips"]:
+        alerts = client[0].get("/api/alerts", params={"src_ip": row["value"]})
+        assert alerts.json()["pagination"]["total"] == row["alert_count"]
+    for row in body["destination_ips"]:
+        alerts = client[0].get("/api/alerts", params={"dst_ip": row["value"]})
+        assert alerts.json()["pagination"]["total"] == row["alert_count"]
+
+
 def test_flutter_localhost_origin_is_allowed_by_cors(client):
     response = client[0].options(
         "/api/alerts",
@@ -83,6 +125,25 @@ def test_flutter_localhost_origin_is_allowed_by_cors(client):
     )
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == "http://localhost:58944"
+
+
+def test_non_loopback_origin_is_not_allowed_by_cors(client):
+    response = client[0].options(
+        "/api/alerts",
+        headers={
+            "Origin": "https://example.test",
+            "Access-Control-Request-Method": "GET",
+        },
+    )
+    assert response.status_code == 400
+    assert "access-control-allow-origin" not in response.headers
+
+
+def test_network_analysis_reports_unavailable_alerts_without_fabricating_counts(tmp_path, monkeypatch):
+    monkeypatch.setenv("UNIFIED_ALERTS_PATH", str(tmp_path / "missing.json"))
+    response = TestClient(app).get("/api/network-analysis")
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "alerts_file_unavailable"
 
 
 def test_missing_file_is_reported_by_health_and_data_endpoints(tmp_path, monkeypatch):
@@ -113,3 +174,19 @@ def test_unreadable_path_is_handled_as_unavailable(tmp_path, monkeypatch):
     response = TestClient(app).get("/api/stats")
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "alerts_file_unavailable"
+
+
+def test_alerts_file_system_paths_are_not_exposed(tmp_path, monkeypatch):
+    private_path = tmp_path / "private" / "alerts.json"
+    monkeypatch.setenv("UNIFIED_ALERTS_PATH", str(private_path))
+    client = TestClient(app)
+
+    health = client.get("/health")
+    assert health.status_code == 200
+    assert health.json()["error"]["message"] == "Alerts file is unavailable"
+    assert str(tmp_path) not in health.text
+
+    alerts = client.get("/api/alerts")
+    assert alerts.status_code == 503
+    assert alerts.json()["error"]["message"] == "Alerts file is unavailable"
+    assert str(tmp_path) not in alerts.text
