@@ -1,0 +1,9 @@
+run=lab_beacon_20261029_130240
+start=2026-10-29T13:02:40Z
+end=2026-10-29T13:02:49Z
+exit_code=0
+src=10.99.99.1 dst=203.0.113.5:8000 interval=2 count=3
+server_pid=18114
+tcpdump_pid=18119
+tcpdump version 4.99.6
+Python 3.14.4

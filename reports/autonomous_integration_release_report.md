@@ -75,8 +75,37 @@ is not represented as a completed standalone malware-analysis workspace import.
 
 ## Remaining steps
 
-- Completed: integration commit `ad9da423622c3662a513f2126762841a693602c0`.
+- Completed: integration commit `ad9da423622c3662a513f2126762841a693602c0`,
+  followed by report commit `28a00478964ab001877bd7ab68d449219e135c0a`.
 - Completed: pushed `feature/malware-intelligence`.
 - Completed: fast-forwarded and pushed `main`.
-- Completed: fetched origin again and verified feature/main remote refs match.
+- Completed: fetched origin again and verified feature/main remote refs match
+  at `28a00478964ab001877bd7ab68d449219e135c0a`.
 - Remaining: Kali workspace integration, blocked by inaccessible separate filesystem.
+
+## Untracked evidence and documentation audit (2026-12-02)
+
+The read-only inventory found local simulation captures, generated Zeek logs,
+and runtime logs. They were preserved locally and were not staged. The approved
+documentation/source/evidence-metadata subset was reviewed and prepared for
+publication; raw PCAPs, raw Zeek logs, runtime logs, and the timestamped
+pre-final backup remain excluded.
+
+Verification performed for this publication:
+
+- Relevant Python tests: `6 passed` (`tests/test_gitignore.py` and
+  `tests/test_offline_unified_pipeline.py`).
+- `bash -n simulations/beaconing/smoke_test.sh`: passed. The script was not
+  executed.
+- Three `SHA256SUMS` manifests: all listed PCAP checksums passed.
+- The lab simulation analysis-summary SHA-256 matched its local PCAP.
+- `git diff --check`: passed before staging; staged checks are recorded with
+  the publication commit.
+- The historical analysis summary's packet time range differs by two hours
+  from the Zeek UTC range. The summary explicitly discloses this unresolved
+  offset; the capture was not reprocessed to resolve it.
+
+The publication set is limited to the approved Markdown reports, benign smoke
+client and reviewed smoke script, three lab run metadata/checksum pairs, the
+normalized lab analysis summary, and this report update. No PCAP or raw runtime
+log was staged.
