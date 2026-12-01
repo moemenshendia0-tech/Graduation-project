@@ -1,5 +1,16 @@
 # Final SOC Dashboard Multi-Capture Handover — 2026-11-29
 
+> **Historical handover; not current UI status.** This report records a
+> multi-capture dataset and QA run from 2026-11-29. A source audit on
+> 2026-12-02 found that the current tracked Flutter client does not call the
+> backend capture-inventory or network-analysis routes and the current
+> dashboard has no capture selector. The 155-row dataset and release described
+> here are outside Git and were not available for revalidation. Do not use the
+> readiness verdict or final steps below as the current demo procedure. The
+> backend capture routes remain implemented; use
+> [`docs/FINAL_DEMO_GUIDE.md`](../docs/FINAL_DEMO_GUIDE.md) for the current
+> source boundary.
+
 ## Final Verdict
 
 **Ready for the local graduation demo with documented limitations.** The dashboard now loads one provenance-preserving 155-alert dataset from two genuinely distinct historical captures, with a capture selector that scopes alerts, stats, network analysis, and detail lookups. The legacy 129-alert path remains backward-compatible, and the 129-vs-137 difference is documented as a subset relationship, not as a second capture.

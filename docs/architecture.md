@@ -1,62 +1,70 @@
 # Project Architecture
 
-## Network Traffic Analysis & C2/Exfiltration Detection
+## Implemented offline network path
 
-The offline path runs Zeek and Suricata independently against the same PCAP. Their adapter outputs remain distinct. A separate project rule layer may add evidence-linked findings from Zeek logs. RITA remains a separate analysis path. The merge preserves records and labels their origin; it does not deduplicate similar cross-sensor records or infer causal correlation.
+The offline pipeline runs Zeek and Suricata independently on one authorized
+PCAP. Zeek logs feed the Zeek adapter and optional project rules; Suricata EVE
+records feed its adapter. The merge retains source provenance and writes
+candidate-alert JSON/CSV plus a run manifest.
 
-```text
-                         PCAP
-              ┌──────────┼──────────┐
-              ▼          ▼          ▼
-       Wireshark/      Zeek      Suricata
-        TShark          │           │
-                        ▼           ▼
-                 Zeek adapter   EVE adapter
-                      │             │
-                      │             │
-               Project findings    │
-                    (optional)     │
-                      └─────┬───────┘
-                            ▼
-                    Candidate-alert merge
-                              ▼
-                       FastAPI → Flutter
-
-              RITA ← Zeek logs (separate analysis)
-              Analyst review → IOCs → report
+```mermaid
+flowchart LR
+  capture["Authorized local PCAP"]
+  capture --> zeek["Zeek"]
+  capture --> suricata["Suricata"]
+  zeek --> zeekLogs["Zeek logs"]
+  zeekLogs --> zeekAdapter["Zeek alert adapter"]
+  zeekLogs --> projectRules["Optional project rules"]
+  suricata --> eve["Suricata EVE"]
+  eve --> suricataAdapter["Suricata adapter"]
+  zeekAdapter --> merge["Provenance-preserving merge"]
+  projectRules --> merge
+  suricataAdapter --> merge
+  merge --> bundle["Local unified alerts JSON/CSV"]
+  bundle --> api["FastAPI"]
+  api --> dashboard["Flutter dashboard"]
+  zeekLogs -. "separate workflow" .-> rita["RITA offline analysis"]
 ```
 
-## Laboratory Environment
+The merge does not deduplicate similar cross-sensor alerts or infer causality.
+RITA is separate and is not invoked by the unified pipeline or served by the
+dashboard. Raw captures, engine logs, and generated results remain local.
+
+## Dashboard and backend boundary
+
+The dashboard calls `/health`, `/api/alerts`, `/api/alerts/{alert_id}`, and
+`/api/stats`. It fetches alert pages and performs its search, source/severity/
+rule filtering, sorting, pagination, detail display, and CSV export in the
+client.
+
+The backend also exposes `/api/captures` and `/api/network-analysis`, but the
+current Flutter dashboard does not call these routes. The current UI has no
+capture selector or network-analysis panel.
+
+## Malware Intelligence boundary
+
+The local static-analysis CLI reads a selected file without executing or
+extracting it and writes a schema-validated record to a local JSON store.
+Separately supplied telemetry can be normalized and ingested through the API.
+The Flutter view reads local analysis cases, events, findings, and sample-hash
+matches; it can also request a bounded Kali WSL static inspection. The UI does
+not upload samples or submit telemetry events.
+
+MalwareBazaar is an optional hash-metadata provider. It does not receive or
+return sample files. A backend-only key is required for provider access.
+
+The Kali WSL endpoint uses an operator-configured root and a fixed tool
+allowlist, but Kali WSL has network access and is not isolated. Its guest
+workspace and installed tools were not verified in this environment. This
+endpoint is not evidence of a malware sandbox or of a completed static-analysis
+run.
+
+## Proposed lab versus deployed system
 
 The proposed isolated virtual laboratory is documented in
-[`isolated_malware_lab.md`](isolated_malware_lab.md). It is a design only;
-dynamic sample analysis and sample execution are not implemented. The lab
-uses separate guests for Kali, REMnux, Windows PE, Linux ELF, and a
-non-routing Zeek/Suricata sensor on an isolated internal/host-only switch.
+[`isolated_malware_lab.md`](isolated_malware_lab.md). It is a design only.
+Dynamic sample execution, sandbox orchestration, live monitoring, and a
+web-based PCAP-upload workflow are not implemented.
 
-```text
-                 Isolated Lab Network
-                         │
-          ┌──────────────┼──────────────┐
-          │              │              │
-          ▼              ▼              ▼
-      Kali Linux       REMnux       Windows PE VM
-          │              │              │
-          ├──────────────┼──────────────┤
-          │              │              │
-      Linux ELF VM  Simulated services  Zeek/Suricata sensor
-```
-
-## Analysis Flow
-
-1. Obtain a PCAP or generate controlled network traffic.
-2. Analyze packets using Wireshark/TShark.
-3. Process the traffic with Zeek.
-4. Analyze Zeek logs.
-5. Process traffic with Suricata.
-6. Analyze IDS alerts.
-7. Use RITA for beaconing analysis.
-8. Compare findings from all tools and correlate only when shared evidence supports the link.
-9. Extract IOCs.
-10. Map relevant behavior to MITRE ATT&CK.
-11. Produce the final investigation report.
+See the [architecture diagram](diagrams/architecture.mmd) and
+[data-flow diagram](diagrams/data-flow.mmd) for the corresponding boundaries.

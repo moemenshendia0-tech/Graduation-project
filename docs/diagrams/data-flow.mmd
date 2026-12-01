@@ -1,40 +1,45 @@
 flowchart TD
-  subgraph captures["Authorized historical captures — read-only, outside Git"]
-    baseline["Baseline PCAP<br/>SHA-256 a3826794…"]
-    netmetria["Netmetria focused-scenario PCAP<br/>SHA-256 84e66539…"]
+  subgraph offline["Offline network analysis — local data"]
+    pcap["Authorized local PCAP"]
+    pcap --> zeek["Zeek"]
+    pcap --> suricata["Suricata"]
+    zeek --> zeekLogs["Zeek logs"]
+    zeekLogs --> zeekAdapter["Zeek alert adapter"]
+    zeekLogs --> projectRules["Optional project rules"]
+    suricata --> eve["Suricata EVE"]
+    eve --> suricataAdapter["Suricata adapter"]
+    zeekAdapter --> merge["Merge; preserve source/provenance"]
+    projectRules --> merge
+    suricataAdapter --> merge
+    merge --> bundle[("unified/alerts.json and alerts.csv<br/>plus run manifest")]
   end
 
-  subgraph detect["Offline detection"]
-    baseline --> bZeek["Zeek"]
-    baseline --> bSuri["Suricata"]
-    netmetria --> nZeek["Zeek"]
-    netmetria --> nSuri["Suricata"]
-    bZeek --> bBundle["Baseline alert bundle<br/>129 rows = 127 Suricata + 2 Zeek"]
-    bSuri --> bBundle
-    nZeek --> nBundle["Netmetria alert bundle<br/>26 rows = 22 Suricata + 4 Zeek"]
-    nSuri --> nBundle
-    detector["ProjectDetector NET-001–NET-012<br/>optional evidence-linked findings<br/>0 rows in the 155 dataset"]
+  subgraph dashboard["Alert API and current dashboard"]
+    bundle --> api["FastAPI"]
+    api --> flutter["Flutter Web"]
+    flutter -->|"health, paged alerts, stats"| api
+    flutter -->|"on selection: alert detail"| api
+    api -. "available, not consumed by current UI" .-> extra["Capture inventory and network-analysis routes"]
   end
 
-  subgraph combine["Provenance-preserving combination — outside Git"]
-    bBundle --> combiner["combine_capture_alerts.py<br/>concatenate + stamp provenance<br/>no deduplication"]
-    nBundle --> combiner
-    combiner --> combined["Combined alerts.json<br/>155 rows = 149 Suricata + 6 Zeek<br/>HIGH 1 · MEDIUM 60 · LOW 94<br/>0 ProjectDetector"]
+  zeekLogs -. "separate offline workflow" .-> rita["RITA"]
+
+  subgraph intel["Separate Malware Intelligence data path"]
+    file["Operator-selected local file"] --> staticCli["Read-only static CLI"]
+    staticCli --> store[("Local analysis JSON store")]
+    store --> api
+    externalTelemetry["Separately produced telemetry"] --> normalize["Telemetry normalization"]
+    normalize --> ingest["API event-ingestion route"]
+    ingest --> store
+    flutter -->|"cases, events, findings, local hash matches"| api
+    hash["File hash"] --> lookup["Optional provider metadata request"]
+    lookup --> api
+    api -->|"metadata only; no file upload/download"| bazaar["MalwareBazaar"]
+    flutter -->|"optional Kali static-inspection request"| kaliApi["Kali static API route"]
+    kaliApi --> kali["Configured Kali WSL tools"]
   end
 
-  subgraph serve["Local serving — loopback only"]
-    combined --> api["FastAPI<br/>/api/captures · /api/alerts<br/>/api/stats · /api/network-analysis"]
-    api --> ui["Flutter Web dashboard<br/>capture selector · triage queue<br/>filters · details · CSV export"]
-    api --> intel["Malware Intelligence routes"]
-  end
-
-  subgraph intelInputs["Optional Malware Intelligence inputs"]
-    file["Explicit local file path"] --> static["Bounded static parser<br/>PE / ELF / strings"]
-    static --> store[("Local JSON analysis store")]
-    store --> intel
-    hash["Observed file hash"] --> mb["MalwareBazaar metadata lookup<br/>backend key only; no download"]
-    mb --> intel
-  end
-
-  historical["Historical 137-row integration artifact<br/>127 Suricata + 2 Zeek + 8 ProjectDetector<br/>baseline-derived; not a third capture<br/>and not the 155-row dataset"]
-  detector -.-> historical
+  kali -.-> kaliLimit["Network-connected; not a sandbox;<br/>tool availability is environment-dependent"]
+  boundary["No live monitoring, UI file upload,<br/>sample execution, or sandbox orchestration"]
+  intel -.-> boundary
+  offline -.-> boundary

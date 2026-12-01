@@ -103,6 +103,88 @@ void main() {
   });
 
   test(
+    'Kali static inspection posts a relative path then refreshes the case',
+    () async {
+      final requests = <http.Request>[];
+      final client = ApiClient(
+        baseUrl: 'http://example.test',
+        client: MockClient((request) async {
+          requests.add(request);
+          if (request.method == 'POST') {
+            return http.Response(
+              jsonEncode({
+                'analysis_id': 'case-1',
+                'static_analysis': {'status': 'complete'},
+              }),
+              200,
+            );
+          }
+          return http.Response(
+            jsonEncode({
+              'analysis_id': 'case-1',
+              'sample': {
+                'sha256': List.filled(64, 'a').join(),
+                'hash_status': 'verified',
+                'original_file_name': 'fixture.bin',
+                'size_bytes': 12,
+                'detected_type': 'data',
+              },
+              'analysis_status': 'complete',
+              'provenance': {'evidence_classification': 'synthetic_fixture'},
+              'assessment': {'limitations': []},
+              'static_analysis': {'status': 'complete'},
+              'observations': {},
+              'related_detection_findings': [],
+              'publisher_labels': [],
+            }),
+            200,
+          );
+        }),
+      );
+
+      final analysis = await client.runKaliStaticAnalysis(
+        'case-1',
+        ' fixture.bin ',
+      );
+
+      expect(analysis.analysisId, 'case-1');
+      expect(analysis.staticAnalysis?['status'], 'complete');
+      expect(requests.map((request) => request.method), ['POST', 'GET']);
+      expect(
+        requests.first.url.path,
+        '/api/malware/analyses/case-1/kali-static',
+      );
+      expect(requests.first.headers['content-type'], 'application/json');
+      expect(jsonDecode(requests.first.body), {'relative_path': 'fixture.bin'});
+      expect(requests.last.url.path, '/api/malware/analyses/case-1');
+      client.close();
+    },
+  );
+
+  test('Kali static inspection rejects a blank relative path', () async {
+    var requests = 0;
+    final client = ApiClient(
+      client: MockClient((_) async {
+        requests++;
+        return http.Response('{}', 200);
+      }),
+    );
+
+    await expectLater(
+      client.runKaliStaticAnalysis('case-1', '  '),
+      throwsA(
+        isA<ApiException>().having(
+          (error) => error.code,
+          'code',
+          'sample_path_invalid',
+        ),
+      ),
+    );
+    expect(requests, 0);
+    client.close();
+  });
+
+  test(
     'MalwareBazaar lookup normalizes the hash and parses metadata',
     () async {
       final paths = <String>[];

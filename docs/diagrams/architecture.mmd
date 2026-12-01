@@ -1,19 +1,40 @@
 flowchart LR
-  analyst["SOC analyst browser"]
-  flutter["Flutter Web SOC workspace"]
-  api["FastAPI local MVP<br/>127.0.0.1 only"]
-  bundle[("Unified alerts JSON<br/>read-only input")]
-  store[("Malware analysis JSON<br/>schema-validated store")]
-  cli["Offline static analysis CLI"]
-  file["Local file bytes<br/>read-only, size-limited"]
-  mb["MalwareBazaar metadata API<br/>optional hash lookup"]
-  key["Auth-Key from protected<br/>backend environment"]
+  subgraph network["Offline network-detection workflow"]
+    capture["Authorized local PCAP"]
+    capture --> zeek["Zeek"]
+    capture --> suricata["Suricata"]
+    zeek --> logs["Zeek logs"]
+    logs --> zeekAdapter["Zeek adapter"]
+    logs --> project["Optional project rules"]
+    suricata --> eve["Suricata EVE"]
+    eve --> suricataAdapter["Suricata adapter"]
+    zeekAdapter --> merge["Merge with source provenance"]
+    project --> merge
+    suricataAdapter --> merge
+    merge --> bundle[("Local unified alerts JSON/CSV")]
+  end
 
-  analyst --> flutter
-  flutter -->|"HTTP / JSON<br/>API_BASE_URL"| api
-  api -->|"read"| bundle
-  api -->|"read/write atomic JSON"| store
-  file --> cli
-  cli -->|"parse bytes; validate schema; persist"| store
-  api -->|"hash metadata only, when configured"| mb
-  key --> mb
+  subgraph serving["Local read-only alert presentation"]
+    bundle --> api["FastAPI"]
+    api --> dashboard["Flutter dashboard"]
+    dashboard -->|"health, alerts, stats"| api
+    api -. "backend routes; not called by current Flutter UI" .-> captures["Capture inventory / network analysis"]
+  end
+
+  logs -. "separate offline workflow" .-> rita["RITA"]
+
+  subgraph malware["Separate Malware Intelligence workflow"]
+    localFile["Explicit local file"] --> cli["Bounded static-analysis CLI"]
+    cli --> store[("Local schema-validated analysis store")]
+    store --> api
+    dashboard -->|"cases, events, findings, hashes"| api
+    dashboard -->|"optional static inspection"| kaliApi["Kali WSL API route"]
+    kaliApi --> kali["Configured Kali WSL tools"]
+    dashboard -->|"optional hash metadata"| api
+    api -->|"provider metadata only"| bazaar["MalwareBazaar"]
+  end
+
+  note["Kali WSL is network-connected, not a sandbox;<br/>guest tools/workspace unverified here."]
+  kali -.-> note
+  isolation["No sample execution, upload workflow,<br/>or live monitoring is implemented."]
+  malware -.-> isolation

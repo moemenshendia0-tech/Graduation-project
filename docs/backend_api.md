@@ -1,53 +1,92 @@
-# Local Unified Alerts API (MVP)
+# Local FastAPI Service (MVP)
 
-This read-only FastAPI service serves the merged alerts JSON produced by the offline pipeline and provides a metadata-only MalwareBazaar hash lookup. It has no database or request authentication and does not modify the source JSON. API dependencies are listed in requirements-api.txt. Python 3.10 or newer is required. The MalwareBazaar integration uses its separate upstream key from `MALWAREBAZAAR_AUTH_KEY`; see [MalwareBazaar integration](malwarebazaar_integration.md).
+The service presents an operator-configured unified alert file and provides
+local Malware Intelligence routes. It has no authentication. Bind it to
+loopback only and do not expose it to a LAN or public network.
 
-## Start the API
-
-Create and activate a virtual environment, then install the API packages. Install pytest separately if you also want to run tests:
+Python 3.10 or later is required. Install API and test dependencies from the
+repository root:
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements-api.txt
-python -m pip install pytest
+python -m pip install -r requirements-dev.txt
 ```
 
-From the repository root, point the service at the output from a completed pipeline run and start Uvicorn. This example uses the local validation run; for another run, replace the path with its `unified/alerts.json` file:
+Set paths to local data outside the repository and start Uvicorn:
 
 ```bash
-export UNIFIED_ALERTS_PATH="$PWD/analysis/final-demo-run-20261121-v3/unified/alerts.json"
-python3 -m uvicorn api.main:app --host 127.0.0.1 --port 8000
+export UNIFIED_ALERTS_PATH="/path/to/local-run/unified/alerts.json"
+export MALWARE_ANALYSIS_STORE_PATH="/path/to/private-local-store/analyses.json"
+python -m uvicorn api.main:app --host 127.0.0.1 --port 8000
 ```
 
-The service reads the file for each request, so the pipeline can replace the JSON between API requests. If the path is unset, the service uses unified/alerts.json relative to the current working directory. The service allows HTTP requests from Flutter web development origins on localhost and 127.0.0.1, including arbitrary development ports.
+If `UNIFIED_ALERTS_PATH` is unset, the API uses `unified/alerts.json`
+relative to its current working directory. The alert file is read per
+request. `MALWARE_ANALYSIS_STORE_PATH` must be configured for case, sample,
+event, finding, and optional Kali-static routes.
 
-For Flutter web on the same development machine, use http://localhost:8000. The API has no request authentication, so the documented command binds only to loopback. An Android emulator needs a separately configured reachable bind address (and matching firewall policy) before `http://10.0.2.2:8000` can work; do not expose the development API on an untrusted network. CORS is a browser policy and does not apply to native Flutter networking.
+The CORS policy permits HTTP development origins on `localhost` and
+`127.0.0.1`. CORS is not authentication. The API has no user or
+authorization controls.
 
-## Endpoints
+## Routes
 
-- GET /health returns service status and alerts file availability. The API remains available when the file is unavailable; health reports degraded status.
-- GET /api/alerts returns alerts and pagination metadata. Pagination uses page (default 1) and page_size (default 50, maximum 500). Optional filters are severity, source_tool, rule_id, src_ip, dst_ip, and q. Exact filters are case-insensitive; q performs a case-insensitive search across alert fields.
-- GET /api/alerts/{alert_id} returns one alert. IDs use the source JSON position, such as alert-000001. They are added to responses only and are not written to the source file.
-- GET /api/stats returns total alerts and counts grouped by severity, source tool, and rule ID.
-- GET /api/malware/intel/{hash} validates an MD5, SHA1, or SHA256 hash and requests metadata from MalwareBazaar. It requires the backend environment variable `MALWAREBAZAAR_AUTH_KEY`; see [the integration guide](malwarebazaar_integration.md) for response fields, errors, and the trust boundary.
+### Network alerts
 
-Example requests:
+| Method and route | Purpose |
+|---|---|
+| `GET /health` | Service and alert-file availability. |
+| `GET /api/alerts` | Paginated alerts. Supports `page`, `page_size` (maximum 500), `severity`, `source_tool`, `rule_id`, `src_ip`, `dst_ip`, `q`, and optional `capture_id`. |
+| `GET /api/alerts/{alert_id}` | Retrieve a positional response ID, such as `alert-000001`; an optional `capture_id` scopes the lookup. IDs are added to responses, not written to the source file. |
+| `GET /api/stats` | Total alerts and counts by severity, source tool, and rule ID; accepts optional `capture_id`. |
+| `GET /api/captures` | Capture inventory and per-capture summary when the source bundle includes capture metadata. |
+| `GET /api/network-analysis` | Derived analysis from alert rows; accepts optional `capture_id`. |
+
+The current Flutter dashboard calls health, alert-list, detail, and statistics
+routes. It does not call `/api/captures` or `/api/network-analysis`, so those
+backend capabilities do not imply a capture selector or network-analysis
+view in the current UI.
+
+### Malware Intelligence
+
+| Method and route | Purpose |
+|---|---|
+| `GET /api/malware/intel/{hash}` | Optional MalwareBazaar hash metadata lookup. Requires backend-only `MALWAREBAZAAR_AUTH_KEY`; no sample is uploaded or downloaded. |
+| `GET /api/malware/analyses` | List cases from the configured local JSON store. |
+| `GET /api/malware/analyses/{analysis_id}` | Retrieve one case. |
+| `GET /api/malware/samples/{sha256}` | Find local cases associated with a SHA-256. |
+| `GET /api/malware/analyses/{analysis_id}/events` | Read telemetry events stored in the case. |
+| `GET /api/malware/analyses/{analysis_id}/findings` | Return alert/event relationships and static-indicator matches with their evidence limitations. |
+| `POST /api/malware/analyses/{analysis_id}/events` | Add a bounded telemetry batch to an existing case. The Flutter client does not call this route; use a separately reviewed producer. |
+| `POST /api/malware/analyses/{analysis_id}/kali-static` | Request allowlisted, bounded static inspection using a path relative to `KALI_STATIC_ANALYSIS_ROOT`. Requires a configured Kali WSL environment; Kali WSL is network-connected and is not a sandbox. |
+
+The local static-analysis CLI is separate from the API:
+[`scripts/analyze_local_malware_file.py`](../scripts/analyze_local_malware_file.py).
+It reads an explicitly selected file without executing or extracting it and
+writes to a local store. The web UI has no file-upload workflow.
+
+## Example requests
 
 ```bash
-curl http://localhost:8000/health
-curl 'http://localhost:8000/api/alerts?page=1&page_size=20&source_tool=Suricata'
-curl 'http://localhost:8000/api/alerts?severity=high&src_ip=10.11.26.183&q=POST'
-curl http://localhost:8000/api/alerts/alert-000001
-curl http://localhost:8000/api/stats
+curl -fsS http://127.0.0.1:8000/health
+curl -fsS 'http://127.0.0.1:8000/api/alerts?page=1&page_size=20&source_tool=Suricata'
+curl -fsS 'http://127.0.0.1:8000/api/alerts?severity=high&rule_id=NET-005'
+curl -fsS http://127.0.0.1:8000/api/alerts/alert-000001
+curl -fsS http://127.0.0.1:8000/api/stats
+curl -fsS http://127.0.0.1:8000/api/captures
 ```
 
-The list response contains alerts and pagination fields page, page_size, total, and total_pages. File access or JSON validation failures return HTTP 503 with an error code and message. Invalid alert IDs return HTTP 404.
+Alert-file access or JSON validation failures return HTTP 503. Invalid or
+unknown alert IDs return HTTP 404. Malware-store and provider errors have
+separate error codes; callers must not interpret an unavailable response as a
+no-match or an empty result.
 
 ## Tests
 
 ```bash
-python3 -m pytest -q tests/test_alerts_api.py
+python -m pytest -q tests/test_alerts_api.py tests/test_malware_analysis_api.py
 ```
 
-The endpoint tests use FastAPI TestClient and therefore require httpx, included in requirements-api.txt.
+The API tests use FastAPI `TestClient` and `httpx`, which are included in
+`requirements-api.txt`.

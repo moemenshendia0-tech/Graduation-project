@@ -100,6 +100,25 @@ class ApiClient {
     );
   }
 
+  Future<MalwareAnalysis> runKaliStaticAnalysis(
+    String analysisId,
+    String relativePath,
+  ) async {
+    final path = relativePath.trim();
+    if (path.isEmpty) {
+      throw const ApiException(
+        'Enter a path relative to the configured analysis root.',
+        statusCode: 422,
+        code: 'sample_path_invalid',
+      );
+    }
+    await _postJson(
+      '/api/malware/analyses/${Uri.encodeComponent(analysisId)}/kali-static',
+      {'relative_path': path},
+    );
+    return getMalwareAnalysis(analysisId);
+  }
+
   Future<MalwareIntelRecord> lookupMalwareHash(String value) async {
     final hash = value.trim();
     if (!RegExp(r'^(?:[a-fA-F0-9]{32}|[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$')
@@ -167,14 +186,34 @@ class ApiClient {
   Future<Map<String, dynamic>> _getJson(
     String path, {
     Map<String, String>? queryParameters,
-  }) async {
+  }) {
     final uri = Uri.parse('$_baseUrl$path')
         .replace(queryParameters: queryParameters);
+    return _requestJson(
+      _client.get(uri, headers: const {'Accept': 'application/json'}),
+    );
+  }
+
+  Future<Map<String, dynamic>> _postJson(String path, Object body) {
+    final uri = Uri.parse('$_baseUrl$path');
+    return _requestJson(
+      _client.post(
+        uri,
+        headers: const {
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode(body),
+      ),
+    );
+  }
+
+  Future<Map<String, dynamic>> _requestJson(
+    Future<http.Response> request,
+  ) async {
     late final http.Response response;
     try {
-      response = await _client
-          .get(uri, headers: const {'Accept': 'application/json'})
-          .timeout(const Duration(seconds: 15));
+      response = await request.timeout(const Duration(seconds: 15));
     } on TimeoutException {
       throw const ApiException(
         'The request timed out. Check the API and retry.',

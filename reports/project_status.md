@@ -1,10 +1,19 @@
 # Project Status and Evidence Register
 
+> **Current-source status — 2026-12-02:** Sections below are dated historical
+> evidence and must not be used as the current Git, browser, or demo status.
+> The current source audit is in
+> [`FINAL_PROJECT_AUDIT.md`](FINAL_PROJECT_AUDIT.md). In particular, the
+> current Flutter dashboard does not consume backend capture-inventory or
+> network-analysis routes, despite historical QA reports describing a
+> multi-capture selector. The source and test corrections are recorded in the
+> current audit; prior evidence and local artifacts remain preserved.
+
 ## 1. Purpose
 
 This document records the verified state of the Network Traffic Analysis
-& C2/Exfiltration Detection project. The Flutter Web blocker is resolved as
-recorded in Section 14 below; publication and full evidence review remain pending.
+project. The Flutter Web blocker is resolved as recorded in Section 14 below;
+publication and full evidence review remain pending as of that dated section.
 
 It distinguishes observed evidence from interpretations and from work
 that has not yet been verified as complete.

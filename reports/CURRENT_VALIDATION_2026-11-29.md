@@ -1,5 +1,16 @@
 # Current validation addendum — 2026-11-29
 
+> **Source-status correction — 2026-12-02:** The multi-capture results below
+> remain a dated record of the 2026-11-29 QA session, not a current capability
+> claim. The tracked Flutter `ApiClient` and `DashboardScreen` in the present
+> checkout do not call `/api/captures` or `/api/network-analysis` and contain
+> no capture selector. The 155-row dataset and browser checks described later
+> are not reproducible from this source tree as a multi-capture UI workflow.
+> The backend routes remain available. Use `docs/FINAL_DEMO_GUIDE.md` and
+> `reports/FINAL_PROJECT_AUDIT.md` for current status. The Flutter API client
+> has also since been wired to the existing Kali-static POST route; this
+> source change is not Flutter-validated in the current WSL environment.
+
 This addendum records the current-source verification performed after the backend, frontend, and documentation review. It supersedes only the runtime claims that assume the already-running port 8001 service matches the source tree. Historical sections in `FINAL_QA_REPORT.md`, `FINAL_QA_REPORT.md`, and `project_status.md` remain dated records.
 
 ## Status summary

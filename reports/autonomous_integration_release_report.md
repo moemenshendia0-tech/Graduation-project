@@ -2,7 +2,7 @@
 
 ## Backup
 
-- External backup: `/home/moemen/backups/network-traffic-project-20261201T203731Z`
+- External backup: A private archive containing the preserved worktree and Git history bundle; it remains outside the repository and was not modified.
 - Worktree archive: `405M`, 43,351 entries
 - Git metadata and a complete `--all` refs/history bundle were included.
 - Manifest and archive listing were verified at creation time.
@@ -68,10 +68,10 @@ Flutter test result is claimed from this session.
 
 ## Kali integration
 
-The separate `/home/moemen/malware-analysis/` filesystem was not accessible in
-the current Ubuntu WSL session. No files were guessed or copied. Kali static
-integration remains pending; the repository's Kali API/documentation integration
-is not represented as a completed standalone malware-analysis workspace import.
+The separate Kali analysis workspace was not accessible in the current Ubuntu
+WSL session. No files were guessed or copied. Kali static integration remains
+environment-dependent; the repository's API/documentation is not represented
+as a completed standalone malware-analysis workspace import.
 
 ## Remaining steps
 

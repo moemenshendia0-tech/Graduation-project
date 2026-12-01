@@ -5,6 +5,14 @@ missing analysis stages used by the SOC dashboard. It is written with relative
 paths and environment placeholders so it can be published safely. Captures are
 not bundled with the repository.
 
+**Current-source note (2026-12-02):** Dataset hashes and counts below are
+preserved historical evidence from dated local runs; they do not establish the
+data currently configured in an API process. The tracked Flutter dashboard
+does not call the capture-inventory or network-analysis routes, so the
+historical 155-row combined bundle is not a current multi-capture UI demo.
+See [`FINAL_DEMO_GUIDE.md`](FINAL_DEMO_GUIDE.md) for the current interface
+boundary.
+
 ## 1. Capture inventory
 
 `<analysis-root>` is the local analysis workspace that contains `pcaps/`,

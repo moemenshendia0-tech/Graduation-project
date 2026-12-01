@@ -1,6 +1,6 @@
 # Network Traffic Analysis Project Runbook
 
-**Last reviewed:** 4 November 2026
+**Base workflow reviewed:** 4 November 2026; **API/dashboard boundary reviewed:** 2 December 2026
 
 ## 1. Purpose and Safety Rules
 
@@ -17,7 +17,7 @@ This runbook documents the reviewed project environment, analysis workflows, evi
 
 ## 2. Repository and Environment
 
-Repository: `~/projects/soc-migration/network-traffic-project`
+Run commands from the root of your checked-out project repository.
 
 The following tool versions and any absolute executable/configuration paths in this runbook describe the reviewed WSL environment; locate the corresponding binaries and configuration files on your own machine before running commands.
 
@@ -33,13 +33,14 @@ RITA requires a reachable MongoDB backend for dataset import and analysis. In th
 
 ## 3. PCAP Handling and Integrity
 
-**Environment-specific example from the reviewed WSL machine; replace this with the location of your authorized local capture.** This PCAP folder is not part of the Git repository:
-`/mnt/d/DEPI - graduation/PCAPs files/`
+Use the location of your authorized local capture. Capture files are not part
+of the Git repository; the path below is a placeholder:
+`/path/to/authorized-captures/`
 
 Example integrity checks:
 ```bash
-sha256sum "/mnt/d/DEPI - graduation/PCAPs files/WebInvestigation.pcap"
-capinfos "/mnt/d/DEPI - graduation/PCAPs files/WebInvestigation.pcap"
+sha256sum "/path/to/authorized-captures/WebInvestigation.pcap"
+capinfos "/path/to/authorized-captures/WebInvestigation.pcap"
 ```
 
 Verify the source path and hash against the relevant incident report before analysis. Keep raw PCAPs and extracted executables outside public Git history.
@@ -193,24 +194,27 @@ Automated orchestration tests mock external commands; an actual offline run is r
 
 ### API and dashboard demonstration
 
-Use a completed pipeline output, not a guessed `/tmp` path. For a clean checkout, first run the documented offline pipeline with an authorized capture and select that run's `unified/alerts.json`. A local final demonstration bundle is also available on the reviewed development machine; it is not part of Git and its path must not be assumed to exist elsewhere. To serve that specific local bundle from the repository root:
+**Current-source review: 2026-12-02.** Use a completed local pipeline output and verify the configured source rather than relying on a previously used machine-specific bundle:
 
 ```bash
-export UNIFIED_ALERTS_PATH="$HOME/malware-lab-data/phase2/final-detection-integration-20261122T160830Z/unified/alerts.json"
-.venv/bin/python -m uvicorn api.main:app --host 127.0.0.1 --port 8001
+export UNIFIED_ALERTS_PATH="/path/to/local-run/unified/alerts.json"
+export MALWARE_ANALYSIS_STORE_PATH="/path/to/private-local-store/analyses.json"
+python -m uvicorn api.main:app --host 127.0.0.1 --port 8000
 ```
 
-In a second shell, confirm the API and actual dataset:
+In another terminal, confirm the actual service and dataset before presenting it:
 
 ```bash
-curl -fsS http://127.0.0.1:8001/health
-curl -fsS http://127.0.0.1:8001/api/stats
-curl -fsS 'http://127.0.0.1:8001/api/alerts?source_tool=Suricata&severity=high&page_size=20'
+curl -fsS http://127.0.0.1:8000/health
+curl -fsS http://127.0.0.1:8000/api/stats
+curl -fsS 'http://127.0.0.1:8000/api/alerts?page=1&page_size=5'
 ```
 
-The final local bundle returns 137 alerts: 127 Suricata, 2 Zeek-log adapter findings (NET-005, not Zeek-native notices), and 8 `ProjectDetector` findings. Severity counts are 1 high, 59 medium, and 77 low. Across sources, NET-005 has 2 Zeek-log adapter records; `ProjectDetector` produced NET-007 (7) and NET-009 (1). This generated bundle and its inputs are local validation artifacts, not Git-distributed data. For a clean checkout, run the pipeline with your own authorized capture, output to a new local directory, and set `UNIFIED_ALERTS_PATH` to that run's `unified/alerts.json`. Use a returned `alert_id` with `/api/alerts/{alert_id}` for details. The current demonstration dashboard was built with `--dart-define=API_BASE_URL=http://127.0.0.1:8001` and served from a Windows-native QA copy; Flutter release build notes are in the final submission guide.
+The current Flutter dashboard calls `/health`, `/api/alerts`, `/api/alerts/{alert_id}`, and `/api/stats`. It performs search, source/severity/rule filtering, sorting, pagination, details, and CSV export in the client. The backend also has `/api/captures` and `/api/network-analysis` routes, but the Flutter dashboard does not call them; there is no capture selector or network-analysis panel in the current UI. Treat the 129-, 137-, and 155-row datasets and prior browser checks in dated QA reports as historical artifacts, not as the current service configuration.
 
-On 2026-11-25, the latest Malware Intelligence Flutter source passed `dart format --set-exit-if-changed lib test` (19 files, no changes), `flutter analyze`, and all 28 Flutter tests in an isolated Windows-native scratch copy using Flutter 3.50.1 / Dart 3.14.0. A new release build targeting `http://127.0.0.1:8001` was served at `http://127.0.0.1:8092/` and opened in Chrome. The dashboard showed the 137-alert dataset and expected source/severity totals. Malware Intelligence displayed its hash lookup, the configured-backend instruction for a missing MalwareBazaar key, and the missing local-store state. The live API was not restarted or reconfigured; its analysis list remains unavailable until the owner starts a new process with `MALWARE_ANALYSIS_STORE_PATH`. The prior 2026-11-21 browser checks apply to the historical 129-alert dataset and remain a separate historical result. Suricata signature alerts and project heuristics are investigation leads; the merge retains source records without cross-sensor deduplication or causal correlation. A candidate finding does not prove compromise, C2, or exfiltration.
+The Malware Intelligence screen reads local analysis cases, events, findings, and sample-hash matches; it can request optional provider hash metadata and an optional Kali WSL static inspection. The UI does not upload samples or submit telemetry events. Event ingestion requires a separate producer. MalwareBazaar is metadata-only. Kali WSL is network-connected and is not an isolated sandbox; the Kali guest workspace and tool availability were not verified in this environment.
+
+Keep both services bound to loopback. The API has no authentication. Do not claim a provider result, static candidate, alert, or heuristic association proves compromise, C2, or exfiltration. See [`docs/FINAL_DEMO_GUIDE.md`](FINAL_DEMO_GUIDE.md) for the current walkthrough and [`reports/FINAL_PROJECT_AUDIT.md`](../reports/FINAL_PROJECT_AUDIT.md) for the source-boundary audit.
 
 ## 9. Reviewed Investigation Notes
 
@@ -294,7 +298,7 @@ Local paths hard-coded in the scripts:
 
 | Path | Where | Adjusting it |
 |---|---|---|
-| `/mnt/d/DEPI - graduation/PCAPs files/<name>.pcap` | `PCAP=` near the top of every WebInvestigation and Netmetria script | Edit the `PCAP=` line to your copy and verify its SHA-256 against the report first |
+| `/path/to/authorized-captures/<name>.pcap` | `PCAP=` near the top of every WebInvestigation and Netmetria script | Set the path to your authorized local copy and verify its SHA-256 against the report first |
 | `/var/lib/suricata/rules/suricata.rules`, `/etc/suricata/suricata.yaml` | Suricata steps (WebInvestigation 2 and 3, Netmetria 1, `analyze_lab_sim.sh`) | Edit the paths if your installation differs |
 | `$HOME/tools/rita-v4.8.2/rita` and `$HOME/projects/soc-migration/.rita-wsl/config.yaml` | `analyze_lab_beacon.sh` | Needs a reachable MongoDB; the Zeek stage works without it, the RITA stage does not |
 | loopback aliases `10.99.99.1/32`, `203.0.113.5/32` | lab runners | Not persistent: they disappear when WSL restarts |

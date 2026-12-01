@@ -13,7 +13,7 @@ checking that the directory does not already exist.
 
 Original PCAP:
 
-`/mnt/d/DEPI - graduation/PCAPs files/WebInvestigation.pcap`
+`/path/to/authorized-captures/WebInvestigation.pcap`
 
 Existing evidence summary:
 
@@ -26,7 +26,7 @@ Final report:
 ## 3. Establish the working directory
 
 ```bash
-cd "$HOME/projects/soc-migration/network-traffic-project" || exit 1
+cd /path/to/checked-out/project || exit 1
 pwd
 ```
 
@@ -35,7 +35,7 @@ Confirm that the output is the expected project directory before proceeding.
 ## 4. Verify the original PCAP
 
 ```bash
-PCAP="/mnt/d/DEPI - graduation/PCAPs files/WebInvestigation.pcap"
+PCAP="/path/to/authorized-captures/WebInvestigation.pcap"
 
 test -r "$PCAP" || {
   echo "ERROR: PCAP is missing or unreadable."
@@ -150,7 +150,7 @@ Only perform this step if Zeek is installed and a fresh independent log set
 is required. The command creates a new directory and refuses to overwrite it.
 
 ```bash
-PCAP="/mnt/d/DEPI - graduation/PCAPs files/WebInvestigation.pcap"
+PCAP="/path/to/authorized-captures/WebInvestigation.pcap"
 OUT="$HOME/pcap-analysis/webinvestigation-validation-$(date +%Y%m%d-%H%M%S)"
 
 if [ -e "$OUT" ]; then

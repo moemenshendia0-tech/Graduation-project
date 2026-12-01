@@ -1,6 +1,15 @@
 # Final QA Report — SOC Dashboard Gap Closure
 
 > **Historical QA log.** Dated addenda supersede earlier sections. Paths, ports, hashes, and browser evidence below are environment-specific records, not portable repository configuration. Do not quote an earlier section as the current state without checking its date and the later addenda.
+>
+> **Current-source correction — 2026-12-02:** The tracked Flutter dashboard in
+> this checkout does not call `/api/captures` or `/api/network-analysis` and
+> has no capture selector. The 2026-11-29 multi-capture UI/release claims below
+> were not revalidated against the present source and must be treated as
+> historical. The current backend routes remain available. The optional
+> Kali-static UI action had no corresponding Flutter API-client method in the
+> current source; that client method and a focused test have now been added,
+> but Flutter checks could not be run with the Windows-mounted SDK in WSL.
 
 **Date:** 2026-11-28
 **Repository:** `<repository>`
