@@ -1,5 +1,18 @@
 # Current validation addendum — 2026-11-29
 
+> **Source-status correction — 2026-12-02:** The multi-capture results below
+> remain a dated record of the 2026-11-29 QA session, not a current capability
+> claim. The tracked Flutter `ApiClient` and `DashboardScreen` in the present
+> checkout do not call `/api/captures` or `/api/network-analysis` and contain
+> no capture selector. The 155-row dataset is outside Git; its output hash and
+> count were reverified on 2026-12-02, but its source-hash provenance is
+> incomplete. The browser checks described later are not reproducible from
+> this source tree as a multi-capture UI workflow.
+> The backend routes remain available. Use `docs/FINAL_DEMO_GUIDE.md` and
+> `reports/FINAL_PROJECT_AUDIT.md` for current status. The Flutter API client
+> has also since been wired to the existing Kali-static POST route; this
+> source change is not Flutter-validated in the current WSL environment.
+
 This addendum records the current-source verification performed after the backend, frontend, and documentation review. It supersedes only the runtime claims that assume the already-running port 8001 service matches the source tree. Historical sections in `FINAL_QA_REPORT.md`, `FINAL_QA_REPORT.md`, and `project_status.md` remain dated records.
 
 ## Status summary
@@ -50,25 +63,18 @@ the legacy 129-alert file or the 129/137 provenance reconciliation above.
 | Static release smoke | **VERIFIED** | New loopback server on `127.0.0.1:8132` served the durable release; no existing port was reused. Pointer-level browser interaction and clipboard paste remain **NOT VERIFIED** in this harness. |
 | Integrity | **VERIFIED** | Main HEAD remained `dcd5c211d728eb7d7c16fed7f724ab3140ceb552`; no staged changes; protected HEAD remained `9d8c4dd12e57d3d16c930d3ce66722cc013225fd`. `config/api.env` contents were not read or printed, and no malware was downloaded or executed. |
 
-### Audit follow-up — 2026-12-02
+### Current audit follow-up — 2026-12-02
 
-The 155-row output and its recorded output SHA-256 were verified against the
-existing release artifact. Its baseline rows match the active 129-alert
-dataset after removing capture-provenance fields. The historical notes list
-both source hashes, but the original `combine_manifest.json` retains only the
-last same-basename input hash; the Netmetria source bundle was not found in the
-workspaces searched, so it cannot be independently verified. The prior
-**VERIFIED** source-provenance wording is therefore superseded. The release
-artifact was not rewritten.
-
-The combiner now keys future manifest input hashes by validated `capture_id`;
-the regression test uses two directories containing the same `alerts.json`
-basename and checks both input hashes and the output hash. Current validation:
-the dashboard backend suite passed **208 tests** (1 warning, 7 subtests), the
-focused multi-capture suite passed **9 tests**, Flutter analysis reported no
-issues, and Flutter tests passed **59 tests**. API route checks used
-`TestClient` with the actual 129- and 155-alert datasets. A temporary
-loopback-only API and Flutter web app were also started; the browser displayed
-`API connected` and the 129-alert summary. Both temporary services were
-stopped after the check. The dataset, release, and malware store hashes
-remained unchanged.
+The combiner in this checkout now keys future manifest input hashes by
+validated `capture_id`; its regression test uses two directories containing
+the same `alerts.json` basename and checks both input hashes and the output
+hash. The full Python suite in this checkout passed **205 tests** (1 warning,
+7 subtests); the focused multi-capture suite passed **9 tests**. The separate
+`soc-dashboard-main` backend suite passed **208 tests**, and its Flutter
+analysis reported no issues with **59 Flutter tests passed**. Those Flutter
+results are for that separate dashboard checkout, not this checkout's later
+Flutter changes. Actual-data API route checks used `TestClient`. A temporary
+loopback-only API and Flutter web app were started from `soc-dashboard-main`;
+the browser displayed `API connected` and the 129-alert summary. Both
+temporary services were stopped after the check. The 129-alert dataset,
+155-alert release, and malware store hashes remained unchanged.

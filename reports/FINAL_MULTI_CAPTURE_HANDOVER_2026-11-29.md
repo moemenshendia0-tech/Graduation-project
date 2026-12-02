@@ -1,15 +1,19 @@
 # Final SOC Dashboard Multi-Capture Handover — 2026-11-29
 
-> **Audit follow-up — 2026-12-02:** The 155-row release output hash and count
-> were reverified, and its 129 baseline rows match the verified 129-alert
-> dataset. Its historical `combine_manifest.json` contains only one input
-> hash because both inputs were named `alerts.json`; the 26-row Netmetria
-> source bundle was not found in the workspaces searched, so it cannot be
-> independently rehashed. Thus the two input hashes listed below are not both
-> evidenced by that manifest. The release was not changed. The capture-aware
-> UI described here is present in `soc-dashboard-main`, but this report's
-> historical service-running claims do not establish that a service is
-> currently running.
+> **Historical handover; not current UI status.** This report records a
+> multi-capture dataset and QA run from 2026-11-29. A source audit on
+> 2026-12-02 found that the tracked Flutter client in this
+> `network-traffic-project` checkout does not call the backend capture-inventory
+> or network-analysis routes and has no capture selector. The 155-row dataset
+> is outside Git; its output hash and count have since been reverified, but its
+> source-hash provenance is incomplete because the original manifest retained
+> only one same-basename input hash and the 26-row source bundle was not found
+> in the workspaces searched for independent rehashing. The capture-aware UI
+> exists in the separate `soc-dashboard-main` checkout. Do not use the
+> readiness verdict or final steps below as the current demo procedure. The
+> backend capture routes remain implemented; use
+> [`docs/FINAL_DEMO_GUIDE.md`](../docs/FINAL_DEMO_GUIDE.md) for the current
+> source boundary.
 
 ## Final Verdict
 

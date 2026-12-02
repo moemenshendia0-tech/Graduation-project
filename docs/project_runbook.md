@@ -53,7 +53,69 @@ To build the normalized PCAP intelligence record instead, use `scripts/build_pca
 Use the `unified/alerts.json` from the run you intend to inspect. The API reads the configured alert file and local analysis JSON store; it does not repair or mutate the alert source. Store files outside the source checkout.
 
 ```bash
-export UNIFIED_ALERTS_PATH="/path/to/new-output/unified/alerts.json"
+python3 scripts/run_offline_unified_pipeline.py \
+  --pcap pcaps/baseline.pcap \
+  --out analysis/baseline-unified-run \
+  --zeek-bin /opt/zeek/bin/zeek \
+  --suricata-bin suricata \
+  --suricata-config /etc/suricata/suricata.yaml \
+  --suricata-rules /var/lib/suricata/rules/suricata.rules
+```
+
+The runner requires Zeek, Suricata, a readable PCAP, and readable Suricata configuration and rules files. It records the PCAP SHA-256 and size, tool and Python versions, hashes of the Suricata configuration and rules, UTC start/finish times, exact engine arguments, Zeek input counts, Suricata EVE validation counts, alert counts, and unified artifact paths in run_manifest.json. It stops on missing prerequisites or any failed command and does not install dependencies.
+
+Expected output structure (root path is printed by the runner):
+
+```text
+<run>/
+  run_manifest.json
+  zeek/                    # Raw Zeek logs from this PCAP
+  suricata/                # Raw Suricata eve.json and logs
+  zeek_adapter/alerts.json
+  zeek_adapter/alerts.csv
+  project_findings/findings.json
+  suricata_adapter/alerts.json
+  suricata_adapter/alerts.csv
+  unified/alerts.json
+  unified/alerts.csv
+```
+
+unified/alerts.json contains source_metadata and per-source counts for the Zeek-log adapter, Suricata adapter, and project findings, plus the merged candidate records and a disclaimer. `alert_origin` distinguishes engine alerts from project-generated findings. The CSV serializes evidence references and related events as JSON strings. Zero alerts are a valid output and do not establish that a capture is benign. Candidate alerts alone do not prove execution, compromise, C2, or exfiltration. Keep generated raw logs local and preserve the input capture unchanged.
+
+Automated orchestration tests mock external commands; an actual offline run is required separately to validate installed tool/configuration compatibility. The 2026-11-21 run recorded in `reports/FINALIZATION_REPORT.md` is the
+historical 129-alert baseline. Later project-generated findings were saved in
+a separate historical bundle outside Git; do not treat that artifact as the
+current demo dataset. The verified baseline and multi-capture demo outputs,
+with their provenance limitations, are summarized in the
+[README](../README.md). Combining outputs does not deduplicate cross-sensor
+alerts or assert causal correlation.
+
+### Combine completed capture outputs
+
+The combiner accepts existing `unified/alerts.json` files with capture
+metadata. Use a new or empty output directory and keep it outside the
+repository:
+
+```bash
+python3 scripts/combine_capture_alerts.py \
+  --input /path/to/capture-one/unified/alerts.json \
+  --input /path/to/capture-two/unified/alerts.json \
+  --out /path/to/new-combined-output
+```
+
+It writes `alerts.json`, `alerts.csv`, and `combine_manifest.json`. Input
+hashes are keyed by `capture_id` so same-basename inputs do not collide; the
+manifest also records the combined JSON hash and counts. The tool concatenates
+alerts with capture provenance, but performs no deduplication or causal
+correlation. Review the manifest and verify the source files before using the
+combined result.
+
+### API and dashboard demonstration
+
+**Current-source review: 2026-12-02.** Use a completed local pipeline output and verify the configured source rather than relying on a previously used machine-specific bundle:
+
+```bash
+export UNIFIED_ALERTS_PATH="/path/to/local-run/unified/alerts.json"
 export MALWARE_ANALYSIS_STORE_PATH="/path/to/private-local-store/analyses.json"
 python -m uvicorn api.main:app --host 127.0.0.1 --port 8001
 ```
@@ -102,22 +164,21 @@ python scripts/combine_capture_alerts.py \
   --out /path/to/new-combined-output
 ```
 
-The combiner stamps `capture_id`, `capture_sha256`, and `analysis_run_id` onto
-every copied row, rejects duplicate IDs and non-empty output directories, sorts
-rows deterministically, and writes `alerts.json`, `alerts.csv`, and
-`combine_manifest.json`. Alert IDs are assigned by the API over the full
-combined list, so a capture filter never renumbers them. A legacy bundle without
-capture metadata still works unchanged.
+The capture-aware Flutter dashboard calls `/health`, `/api/captures`,
+`/api/alerts`, `/api/alerts/{alert_id}`, `/api/stats`, and
+`/api/network-analysis`. When capture metadata is available, the selector
+scopes alert pages, statistics, details, and network-analysis summaries.
+Legacy single-dataset files remain supported and do not show a selector.
+Search, source/severity/rule filtering, sorting, pagination, details, and CSV
+export are performed in the client. Confirm the configured file and actual
+API totals before presenting; historical datasets and browser checks are not
+the current service configuration.
 
 For the verified graduation demo, start the API against the combined file on
 loopback port 8131 and build the Flutter Web release with the public compile-time
 define `API_BASE_URL=http://127.0.0.1:8131`:
 
-```bash
-export UNIFIED_ALERTS_PATH=<release-root>/multi-capture-alerts-20261129-opencode/alerts.json
-export MALWARE_ANALYSIS_STORE_PATH=/path/to/private-local-store/analyses.json
-python -m uvicorn api.main:app --host 127.0.0.1 --port 8131
-```
+Keep both services bound to loopback. The API has no authentication. Do not claim a provider result, static candidate, alert, or heuristic association proves compromise, C2, or exfiltration. See [`docs/FINAL_DEMO_GUIDE.md`](FINAL_DEMO_GUIDE.md) for the current walkthrough and [`reports/autonomous_integration_release_report.md`](../reports/autonomous_integration_release_report.md) for the latest integration status.
 
 Check `GET /api/captures` for two captures with counts 129 and 26. The dashboard
 shows a capture selector only when the inventory contains more than one capture;

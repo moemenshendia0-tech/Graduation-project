@@ -29,7 +29,18 @@ is present and CSV exports include `capture_id`, `capture_sha256`, and
 
 This is a local historical PCAP-analysis dashboard, not live monitoring. Earlier in 2026-11-29 the documented and verified API was `http://127.0.0.1:8001`, using the 129-alert local dataset. A Windows-native Flutter Web release was served at `http://127.0.0.1:8114/` and configured for that API; the older `http://127.0.0.1:8106/` server serves an earlier build. Those are historical machine-specific records; the current graduation demo is the multi-capture addendum above. Do not stop or replace any running service just to follow this guide. The separate 137-alert artifact is not an independent capture and is not the current dashboard data source.
 
-Keep both services on loopback. The API has no authentication. Do not expose it to a LAN or public network. A credentialed, metadata-only MalwareBazaar lookup through the local API returned HTTP 200 with a provider match on 2026-11-29; provider responses can change, and a missing key still yields the documented unavailable state. The key is backend-only: keep it in the owner-only `config/api.env` (or a file named by `MALWAREBAZAAR_ENV_FILE`), never in Flutter, source, a committed `.env`, command arguments or logs.
+The Flutter dashboard supports capture selection and capture-scoped
+statistics, alert details, and network-analysis summaries when the configured
+dataset contains capture metadata. A legacy single-dataset file remains
+supported; in that case the selector is hidden. Confirm the configured data
+and counts through the API before describing them.
+
+The verified baseline has 129 alerts (127 Suricata, 2 Zeek). The verified
+multi-capture output has 155 alerts (149 Suricata, 6 Zeek), split into 129
+baseline rows and 26 rows from a second capture. The multi-capture output
+hash and count were reverified, but its historical manifest contains only one
+same-basename input hash; the 26-row source bundle was not found for an
+independent hash check. Do not present its source provenance as complete.
 
 ## Start a fresh local demo (only when no demo is already running)
 
@@ -59,13 +70,47 @@ For a release build, follow `docs/project_runbook.md` and use a new isolated out
 
 The recorded machine-specific alert source can be selected explicitly with a path from your own machine:
 
-```bash
-export UNIFIED_ALERTS_PATH="/absolute/path/to/private-data/unified/alerts.json"
-```
+1. Show `/health` and `/api/stats`; state the configured dataset and returned
+   counts, not a count copied from an older report.
+2. If multiple captures are present, demonstrate the capture selector and
+   explain that it scopes the displayed data. Then show search,
+   source/severity/rule filters, sorting, pagination, alert details, and CSV
+   export.
+3. Explain that alert filtering and sorting occur client-side over records
+   fetched from the API.
+4. Use the network-analysis section only for the selected dataset/capture and
+   explain that its aggregates are derived from alert rows, not independent
+   packet-level proof.
+5. If using Malware Intelligence, show only cases actually present in the
+   configured local store. Explain that file metadata and printable-string
+   candidates are bounded static evidence, not a malware verdict.
+6. Present MalwareBazaar results only if the current API request succeeds.
+   The integration is metadata-only; missing credentials or a provider error
+   must be shown as such.
+7. The optional Kali static-inspection action requires a configured analysis
+   root, a matching case/file SHA-256, and the allowlisted tools in the local
+   `kali-linux` WSL distro. The backend invokes that distro through `wsl.exe`;
+   it does not connect over SSH to a separate Kali workspace. Verify the
+   configured path and tools before demonstrating. Kali WSL has network access
+   and is not a sandbox; do not execute samples.
 
 That file is outside Git. The legacy 129-alert bundle contains Suricata 127 and Zeek 2, no ProjectDetector source rows, and no explicit row-level evidence references. The current graduation bundle adds 26 Netmetria rows and loads 155 rows total (149 Suricata, 6 Zeek; HIGH 1, MEDIUM 60, LOW 94). The separate 137-alert artifact lives under a private phase2 integration directory outside Git; do not claim it is live in the dashboard unless a separate API/build is deliberately configured and verified. It contains Suricata 127, Zeek 2, and ProjectDetector 8 (NET-007 ×7, NET-009 ×1); NET-005 ×2 are Zeek alerts. The 129 bundle is exactly the 137 artifact filtered to its Suricata and Zeek records, so the two must not be described as independent captures. Capture filenames and SHA-256 hashes are in [`docs/evidence_inventory.md`](evidence_inventory.md). FormBook, Runner, and WebInvestigation are historical investigations and are not loaded into the current combined release.
 
-## Demo sequence
+- Capture selection and network-analysis summaries are available when the
+  configured alert data supports them; these features do not add live
+  monitoring or packet-level correlation.
+- There is no UI PCAP upload, file-analysis job, live-monitoring mode, or
+  sandbox execution.
+- The Flutter client reads telemetry and findings but does not submit
+  telemetry events; event ingestion requires a separate producer.
+- The merge retains source records and does not deduplicate cross-sensor
+  alerts or establish causal correlation.
+- RITA is a separate offline analysis path and is not surfaced by the API or
+  dashboard.
+- Kali WSL configuration, workspace connectivity, and tool availability were
+  not verified in this environment.
+- An alert, periodic connection, provider match, or heuristic association does
+  not by itself prove execution, compromise, C2, or exfiltration.
 
 1. Open the loopback dashboard and confirm the health state and total from the API. Say which bundle is configured: the current graduation demo displays 155 alerts; the earlier historical demo displayed 129.
 2. Show the capture selector: All captures (155), Baseline (129), and Netmetria (26). Show source counts: current combined 149 Suricata and 6 Zeek; baseline legacy 127 Suricata and 2 Zeek. Explain that the 129 baseline bundle has no ProjectDetector rows. If discussing the separate 137 output, show its verified file/hash evidence; do not represent it as the browser's data.

@@ -17,20 +17,13 @@ The pipeline reuses the project's Zeek/Suricata adapters and merge code. The PCA
 
 ## Multi-capture serving path
 
-The verified graduation dataset combines two already-analyzed capture bundles
-without re-reading either PCAP: a 129-row baseline bundle (127 Suricata + 2
-Zeek) and a 26-row Netmetria bundle (22 Suricata + 4 Zeek). The result is a
-155-row dataset (149 Suricata + 6 Zeek; severity HIGH 1, MEDIUM 60, LOW 94; 0
-ProjectDetector rows) with capture provenance on every row. `combine_capture_alerts.py`
-concatenates rather than deduplicates, so alert IDs remain positional over the
-full list and the API can filter by `capture_id` without renumbering.
-
-This combined 155-row dataset is an operator-generated local artifact outside
-Git. It is not the historical 137-row integration artifact: that artifact is
-baseline-derived (127 Suricata + 2 Zeek + 8 ProjectDetector) and is neither a
-third capture nor a data source for the 155-row release. The older 129-row file
-is exactly the Suricata + Zeek subset of the 137-row artifact. FormBook, Runner,
-and WebInvestigation remain historical investigations and are not loaded.
+The dashboard calls `/health`, `/api/captures`, `/api/alerts`,
+`/api/alerts/{alert_id}`, `/api/stats`, and `/api/network-analysis`. When
+capture metadata is present, selection scopes alert pages, statistics, detail
+lookups, and network-analysis summaries. Legacy datasets without capture
+metadata remain supported and do not show a capture selector. Search,
+source/severity/rule filtering, sorting, pagination, and CSV export are
+performed in the client.
 
 RITA is not part of this path. A RITA 4.8.2 offline result is preserved separately for the NetSupport baseline (0.968 beacon-SNI score, 58 connections, 0 generic beacons); there is no RITA API route or dashboard data source, and the 129-alert bundle was not processed by RITA. The dashboard's `RITA · OFFLINE ANALYSIS` label is informational only. See [`docs/evidence_inventory.md`](evidence_inventory.md).
 
@@ -48,7 +41,12 @@ RITA is not part of this path. A RITA 4.8.2 offline result is preserved separate
 - **Static candidate association:** Exact normalized equality between an `unverified_static_candidate` and an allowlisted DNS, connection, HTTP, or TLS field is returned separately as `indicator_matches`. Both evidence references are retained. It is a heuristic indicator association; it does not prove the file generated the traffic or establish same-host, temporal, process, causality, or compromise relationships.
 - **Evidence and attribution:** Returned references identify the source records that were compared. This supports review of the observed values; it does not by itself confirm a relationship between the events. Confirmed process attribution requires independent host/process evidence, which is not represented in the current correlation schema. Timestamp proximity alone is not used.
 
-The isolated malware lab document is design-only. No malware execution environment is part of the shipped workflow. See the Mermaid diagrams in `docs/diagrams/`.
+The Kali WSL endpoint uses an operator-configured root and a fixed tool
+allowlist through the local `wsl.exe -d kali-linux` invocation; it does not use
+SSH or automatically connect a separate Kali workspace. Kali WSL has network
+access and is not isolated. Its guest workspace and installed tools were not
+verified in this environment. An API route is not evidence of remote Kali
+connectivity, a malware sandbox, or a completed static-analysis run.
 
 ## Malware lab readiness boundary
 
