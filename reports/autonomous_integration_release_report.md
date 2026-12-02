@@ -255,6 +255,37 @@ historical records of their respective dates.
   source, test, and safe metadata paths. No PCAP/PCAPNG, raw engine/runtime
   logs, executable, secret, cache, or database file was staged.
 
+### Files committed in the local closure
+
+The 19 paths in `31c9b26` are:
+
+- `README.md`
+- `docs/FINAL_DEMO_GUIDE.md`
+- `docs/architecture.md`
+- `docs/evidence_inventory.md`
+- `docs/malware_intelligence_integration.md`
+- `docs/project_workflow.md`
+- `docs/project_runbook.md`
+- `docs/static_analysis_demo_walkthrough.md`
+- `docs/static_analysis_runbook.md`
+- `reports/CURRENT_VALIDATION_2026-11-29.md`
+- `reports/FINAL_MULTI_CAPTURE_HANDOVER_2026-11-29.md`
+- `reports/KALI_STATIC_INTEGRATION_REPORT.md`
+- `reports/demo_checklist.md`
+- `reports/final_submission_guide.md`
+- `reports/static_analysis/evidence_inventory.md`
+- `reports/static_analysis/final_deliverables_sha256_manifest.txt`
+- `reports/static_analysis/final_static_analysis_report.md`
+- `scripts/combine_capture_alerts.py`
+- `tests/test_multi_capture.py`
+
+The follow-up closure commits updated
+`reports/autonomous_integration_release_report.md` and normalized file modes
+for the four static-analysis Markdown deliverables. Dashboard-specific
+documentation work added the historical-status note to
+`docs/team-workflow.md`; the Dashboard merges did not replace or rewrite its
+capture-aware API or Flutter implementation.
+
 ### Data and evidence limits
 
 - Baseline: **129 alerts** (127 Suricata, 2 Zeek), SHA-256
