@@ -1,5 +1,10 @@
 # Team Workflow
 
+> Historical planning document. The role labels and scenarios below are not
+> evidence of actual team membership, completed exercises, or confirmed
+> malicious activity. See `docs/project_workflow.md` for the current project
+> workflow.
+
 ## 1. Overview
 
 This document defines the collaboration workflow between all five team members and describes how individual technical tasks are connected to form one complete network security investigation.
