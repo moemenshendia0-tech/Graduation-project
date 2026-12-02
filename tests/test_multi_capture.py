@@ -185,7 +185,9 @@ class MultiCaptureDatasetTests(unittest.TestCase):
             root = Path(temp)
             inputs = []
             for capture, rule in ((CAPTURE_A, "RULE-A"), (CAPTURE_B, "RULE-B")):
-                source = root / f"{capture['capture_id']}.json"
+                source_dir = root / capture["capture_id"]
+                source_dir.mkdir()
+                source = source_dir / "alerts.json"
                 source.write_text(
                     json.dumps(
                         {
@@ -217,6 +219,20 @@ class MultiCaptureDatasetTests(unittest.TestCase):
             )
             self.assertTrue(all(item["capture_id"] for item in first["alerts"]))
             self.assertNotIn(str(root), result.read_text(encoding="utf-8"))
+            manifest = json.loads(
+                (output / "combine_manifest.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(
+                manifest["inputs"],
+                {
+                    capture["capture_id"]: combine_capture_alerts.sha256_file(source)
+                    for capture, source in zip((CAPTURE_A, CAPTURE_B), inputs)
+                },
+            )
+            self.assertEqual(
+                manifest["output_sha256"],
+                combine_capture_alerts.sha256_file(result),
+            )
 
             second_dir = root / "combined-again"
             second_result = combine_capture_alerts.combine(

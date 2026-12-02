@@ -81,7 +81,17 @@ combined output contains 155 rows (149 Suricata + 6 Zeek; HIGH 1, MEDIUM 60,
 LOW 94) and has SHA-256
 `00b207d41bb3a28b86e93df4b0497860e7ed8f9ea9accb02d40cf8e488080e6f` at
 `<release-root>/multi-capture-alerts-20261129-opencode/alerts.json`.
-Its `combine_manifest.json` records both input hashes and the output hash.
+The output hash and 155-row count were reverified during the 2026-12-02 audit.
+The historical `combine_manifest.json` records the output hash but only one
+`inputs` entry: `alerts.json` with SHA-256
+`b31f51c43686d41eb59d6871f5a1cab1a91de5230e88616284df1654f84ff815`. Both
+source files had that basename, so the earlier combiner overwrote the first
+input hash. The baseline 129-row subset was independently matched to the
+verified 129-alert dataset (SHA-256
+`926cdfa54109e3c6e3e6f1858690f77aff1630cc4d9b197806e85dd74a096187`), but
+the 26-row Netmetria source bundle was not found in the workspaces searched, so
+its input-file hash cannot be independently rechecked. The original combined
+release remains unchanged; do not treat its source-hash provenance as complete.
 
 To reproduce the combination, write a local manifest with a `captures` list of
 input paths and metadata, then choose a new or empty output directory:

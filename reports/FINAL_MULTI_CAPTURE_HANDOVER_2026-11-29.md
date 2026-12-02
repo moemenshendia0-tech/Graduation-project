@@ -1,5 +1,16 @@
 # Final SOC Dashboard Multi-Capture Handover — 2026-11-29
 
+> **Audit follow-up — 2026-12-02:** The 155-row release output hash and count
+> were reverified, and its 129 baseline rows match the verified 129-alert
+> dataset. Its historical `combine_manifest.json` contains only one input
+> hash because both inputs were named `alerts.json`; the 26-row Netmetria
+> source bundle was not found in the workspaces searched, so it cannot be
+> independently rehashed. Thus the two input hashes listed below are not both
+> evidenced by that manifest. The release was not changed. The capture-aware
+> UI described here is present in `soc-dashboard-main`, but this report's
+> historical service-running claims do not establish that a service is
+> currently running.
+
 ## Final Verdict
 
 **Ready for the local graduation demo with documented limitations.** The dashboard now loads one provenance-preserving 155-alert dataset from two genuinely distinct historical captures, with a capture selector that scopes alerts, stats, network analysis, and detail lookups. The legacy 129-alert path remains backward-compatible, and the 129-vs-137 difference is documented as a subset relationship, not as a second capture.
