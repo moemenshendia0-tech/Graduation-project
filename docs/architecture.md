@@ -32,14 +32,13 @@ dashboard. Raw captures, engine logs, and generated results remain local.
 
 ## Dashboard and backend boundary
 
-The dashboard calls `/health`, `/api/alerts`, `/api/alerts/{alert_id}`, and
-`/api/stats`. It fetches alert pages and performs its search, source/severity/
-rule filtering, sorting, pagination, detail display, and CSV export in the
-client.
-
-The backend also exposes `/api/captures` and `/api/network-analysis`, but the
-current Flutter dashboard does not call these routes. The current UI has no
-capture selector or network-analysis panel.
+The dashboard calls `/health`, `/api/captures`, `/api/alerts`,
+`/api/alerts/{alert_id}`, `/api/stats`, and `/api/network-analysis`. When
+capture metadata is present, selection scopes alert pages, statistics, detail
+lookups, and network-analysis summaries. Legacy datasets without capture
+metadata remain supported and do not show a capture selector. Search,
+source/severity/rule filtering, sorting, pagination, and CSV export are
+performed in the client.
 
 ## Malware Intelligence boundary
 
@@ -54,10 +53,11 @@ MalwareBazaar is an optional hash-metadata provider. It does not receive or
 return sample files. A backend-only key is required for provider access.
 
 The Kali WSL endpoint uses an operator-configured root and a fixed tool
-allowlist, but Kali WSL has network access and is not isolated. Its guest
-workspace and installed tools were not verified in this environment. This
-endpoint is not evidence of a malware sandbox or of a completed static-analysis
-run.
+allowlist through the local `wsl.exe -d kali-linux` invocation; it does not use
+SSH or automatically connect a separate Kali workspace. Kali WSL has network
+access and is not isolated. Its guest workspace and installed tools were not
+verified in this environment. An API route is not evidence of remote Kali
+connectivity, a malware sandbox, or a completed static-analysis run.
 
 ## Proposed lab versus deployed system
 

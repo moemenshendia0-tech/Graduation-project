@@ -1,180 +1,371 @@
-# Offline Network Traffic Analysis and SOC Dashboard
+# NetSentry
 
-An individual academic project for offline network-traffic investigation. It
-combines Zeek and Suricata results into a provenance-preserving alert dataset,
-serves that dataset through a local FastAPI service, and provides a Flutter
-dashboard and a separate Malware Intelligence workflow.
+**Full title:** Network Threat Detection & Malware Intelligence Platform
 
-The project is intended for authorized, historical analysis and defensive
-triage. An alert, heuristic, provider result, or periodic pattern is a lead to
-review—not proof of malware execution, compromise, command and control (C2), or
-exfiltration.
+**Subtitle:** C2 Communication Analysis, Data Exfiltration Investigation & Malware Intelligence
 
-## Project authorship
+NetSentry is a defensive cybersecurity threat detection, investigation, and malware intelligence platform for authorized, offline network-traffic review and local file-analysis workflows. It processes historical packet captures with Zeek and Suricata, preserves the provenance of candidate findings, and provides local API and dashboard tools for analyst review. Its separate Malware Intelligence workflow supports bounded static file analysis and optional hash-metadata lookups.
 
-This project was completed by one author. The repository does not claim a
-five-member team, assigned team roles, or institutional approval of a
-particular project classification. Follow the institution's own guidance for
-any required submission forms.
+The project helps organize evidence for investigation. Alerts, indicators, and provider results are leads to assess—not proof of compromise, command-and-control (C2), data exfiltration, or malware execution.
 
-## What is implemented
+## Project Overview
 
-### Offline network-detection pipeline
+Network investigations involve multiple tools and output formats. Analysts need to review observations from different sources while preserving where each record came from and what evidence supports it. Malware-file metadata and network telemetry may also be available through separate workflows; a relationship between them must not be assumed without supporting evidence.
 
-[`scripts/run_offline_unified_pipeline.py`](scripts/run_offline_unified_pipeline.py)
-accepts one authorized local PCAP and runs Zeek and Suricata in offline mode.
-It adapts their outputs, optionally derives evidence-linked project findings
-from Zeek logs and a local attributed-IOC document, and writes JSON/CSV alert
-files and a run manifest to a local output directory.
+NetSentry addresses this by providing an offline network-analysis pipeline, a local FastAPI service, a Flutter dashboard, and a distinct local Malware Intelligence workflow. The network pipeline processes one authorized PCAP per run. It runs Zeek and Suricata independently, adapts supported outputs, optionally derives project-specific findings, and writes a local alert bundle and run manifest.
 
-The merge retains source records and their provenance. It does not deduplicate
-cross-sensor alerts or establish causal correlation. Raw captures, engine logs,
-and generated run output are not distributed with the repository.
+The project is intended for defensive triage and academic demonstration. It does not replace packet-analysis expertise, endpoint telemetry, incident-response procedures, or independent validation.
 
-### FastAPI and Flutter dashboard
+## Problem Statement
 
-The API reads an operator-selected `unified/alerts.json` and exposes health,
-alert, detail, statistics, capture-inventory, and network-analysis routes.
-The current Flutter dashboard calls health, alert-list, detail, and statistics
-routes. It provides client-side search, source/severity/rule filters, sorting,
-pagination, alert details, and CSV export.
+Combining network observations into a usable investigation view can obscure their sources, limitations, and evidentiary context. A signature match or heuristic finding may be suspicious, but can also be benign or incomplete. Likewise, a static file indicator or threat-intelligence lookup does not by itself establish that a file ran or affected a host.
 
-The API has `/api/captures` and `/api/network-analysis` routes, but the current
-Flutter dashboard does not call them. There is no capture selector or
-network-analysis view in the current UI; do not present multi-capture UI
-integration as implemented.
+NetSentry aims to make these distinctions visible by retaining source provenance, separating network and file-analysis workflows, and documenting where evidence is missing. Its outputs support analyst review; they do not establish causality or provide an automated incident verdict.
 
-### Malware Intelligence
+## Objectives
 
-The separate local case workflow includes:
+- Provide a repeatable, offline workflow for processing one authorized PCAP with Zeek and Suricata.
+- Preserve source records and evidence references in generated candidate findings.
+- Make configured alert data available through a local API and dashboard.
+- Support bounded, non-executing PE/ELF metadata and printable-string analysis.
+- Keep static candidates, telemetry associations, provider metadata, and network alerts distinguishable.
+- Document technical boundaries and validation gaps without presenting assumptions as confirmed facts.
 
-- A bounded, read-only static-analysis CLI for file metadata and printable
-  strings; it does not execute or extract the input.
-- A schema-validated local analysis store and API routes for cases, events,
-  findings, and sample hashes.
-- A Flutter view for local cases, static-analysis results, telemetry
-  associations, and hash lookups.
-- Optional MalwareBazaar hash-metadata lookup. It does not upload or download
-  samples; a provider result is not a verdict.
-- An optional UI/API action for allowlisted Kali WSL static-inspection tools.
-  Kali WSL is network-connected and is not a malware sandbox. The Kali
-  workspace and tool availability were not verified in this environment, so
-  this action is not claimed as a validated demo capability.
+## Verified Demonstration Data
 
-There is no UI file-upload or analysis-job workflow, no sandbox orchestration,
-and no live-monitoring pipeline. The API accepts telemetry events, but the
-Flutter client does not submit them; an operator must use an external producer
-or the documented API.
+The verified baseline dataset contains **129 alerts**: 127 Suricata and 2
+Zeek. Its SHA-256 is
+`926cdfa54109e3c6e3e6f1858690f77aff1630cc4d9b197806e85dd74a096187`.
 
-### Separate analysis paths
+The verified multi-capture output contains **155 alerts**: 149 Suricata and 6
+Zeek, with 129 baseline rows and 26 rows from a second capture. The output
+SHA-256 is
+`00b207d41bb3a28b86e93df4b0497860e7ed8f9ea9accb02d40cf8e488080e6f`. These
+operator-generated data files are not included in Git; use a local path such
+as `<release-root>/multi-capture-alerts-20261129-opencode/alerts.json`.
 
-RITA is a separate offline analysis path over Zeek logs; it is not invoked by
-the unified pipeline and is not displayed by the API/dashboard. The proposed
-isolated malware lab is a design document, not a deployed sandbox.
+The 155-row output hash and row count were reverified, and its baseline subset
+matches the verified 129-alert dataset. The historical combine manifest has
+only one input-hash entry because both source files were named `alerts.json`.
+The 26-row source bundle was not found in the workspaces searched, so its
+input-file hash cannot be independently rechecked. The source provenance for
+that historical output is therefore incomplete. The combiner now keys future
+input hashes by validated `capture_id`; this does not repair the old manifest.
 
-## Architecture and workflow
+## Key Features
 
-- [Project architecture](docs/architecture.md)
-- [Data-flow diagram](docs/diagrams/data-flow.mmd)
-- [Individual project workflow](docs/project_workflow.md)
-- [Project runbook](docs/project_runbook.md)
-- [Final demo guide](docs/FINAL_DEMO_GUIDE.md)
-- [Evidence inventory](docs/evidence_inventory.md)
-- [Submission guide](reports/final_submission_guide.md)
-- [Current project audit](reports/FINAL_PROJECT_AUDIT.md)
+### Implemented
 
-Historical reports may describe datasets and QA runs held outside Git. Treat
-their counts and environment-specific results as dated evidence, not as the
-current dataset or a guarantee that a demo service is running. Confirm the
-configured data source and API response before presenting results.
+- Offline Zeek and Suricata processing of one PCAP per pipeline run.
+- JSON/CSV adapters and a merged candidate-alert bundle with source provenance and a run manifest.
+- Optional project findings derived from supported Zeek logs and an operator-supplied local IOC JSON document. The pipeline does not perform an external IOC lookup.
+- FastAPI endpoints for health, alerts, alert statistics, capture inventory, alert-derived network analysis, and Malware Intelligence records.
+- Flutter dashboard for capture selection, capture-scoped statistics and network analysis, alert search and filters, sorting, pagination, alert details, and CSV export.
+- Local static-analysis CLI for bounded PE/ELF metadata and printable strings, with schema-validated JSON case storage.
+- Optional MalwareBazaar hash-metadata lookup. The integration does not upload or download sample files.
+- An optional Kali WSL inspection API action with a fixed tool allowlist and input/output limits. Its availability depends on the local environment and is not validated here.
 
-## Local setup
+### Not implemented or not available as an integrated capability
 
-Requirements depend on which component is used:
+- Live packet monitoring, automatic PCAP ingestion, or a web-based PCAP/file-upload workflow.
+- Starting an offline pipeline run from the browser; PCAP processing is an operator-run local workflow.
+- Cross-sensor deduplication, causal correlation, or endpoint/process attribution.
+- Dynamic malware execution, a malware sandbox, automated remediation, or an automated malware verdict.
+- Automatic SSH connectivity to the separate Kali VM or Kali workspace.
 
-- Python 3.10 or later for the pipeline and API.
-- Zeek and Suricata, including a locally configured ruleset, for a full
-  pipeline run.
-- Flutter/Dart for the dashboard.
+## System Architecture
 
-Create a Python environment and install the repository's API and test
-dependencies:
+The network pipeline processes the same local PCAP independently with Zeek and Suricata. Adapters convert supported Zeek logs and Suricata EVE records into candidate records. Optional project rules can use Zeek logs and a local IOC document. The merge retains source records and provenance; it does not deduplicate similar cross-sensor records or infer that they describe one causal event.
+
+```mermaid
+flowchart LR
+  pcap["Authorized local PCAP"] --> zeek["Zeek"]
+  pcap --> suricata["Suricata"]
+  zeek --> logs["Zeek logs"]
+  logs --> zeekAdapter["Zeek adapter"]
+  logs --> projectRules["Optional project findings"]
+  iocs["Optional local IOC JSON"] --> projectRules
+  suricata --> eve["Suricata EVE"]
+  eve --> suricataAdapter["Suricata adapter"]
+  zeekAdapter --> merge["Provenance-preserving merge"]
+  projectRules --> merge
+  suricataAdapter --> merge
+  merge --> bundle["Local JSON / CSV / run manifest"]
+  bundle --> api["FastAPI"]
+  api --> dashboard["Flutter dashboard"]
+  logs -. "separate offline workflow" .-> rita["RITA"]
+```
+
+RITA is a separate offline analysis path over Zeek logs; it is not invoked by the unified pipeline or served by the API/dashboard. Separately, the Malware Intelligence workflow stores local file-analysis cases and related records as JSON. MalwareBazaar is an optional hash-metadata provider. The optional Kali WSL action invokes tools through the local WSL distribution; it is not a connection to the separate Kali workspace.
+
+## Detection and Analysis Workflow
+
+1. Select an authorized historical PCAP and record its identity and hash.
+2. Run the offline pipeline with the available Zeek and Suricata binaries, configuration, and rules.
+3. Review the run manifest, tool versions, input hashes, source counts, errors, and generated candidate alerts.
+4. Configure the local API to read the generated `unified/alerts.json`.
+5. Review the records in the dashboard and compare candidate findings with the original tool evidence.
+6. Document observations, interpretation, and missing evidence separately.
+
+The output is a derived analysis artifact. A completed run does not prove that alerts are correct, complete, malicious, or independently validated. A zero-alert run does not establish that the traffic is benign.
+
+## Malware Intelligence
+
+The local CLI, `scripts/analyze_local_malware_file.py`, reads an explicitly selected file as data, computes its hash and size, performs bounded metadata and printable-string parsing, validates a case record, and writes to an operator-selected JSON store. The parser rejects files larger than 64 MiB, does not execute or extract the input, and is limited to supported PE/ELF metadata and bounded strings. It is not a malware verdict.
+
+The API and Flutter view support local cases, events, findings, and sample-hash associations. Telemetry may be supplied through the API by a separate producer; the Flutter client does not submit telemetry events. Static strings are unverified candidates unless corroborated, and heuristic associations do not establish attribution or causality.
+
+Keep these capabilities distinct:
+
+- **Local static analysis:** bounded metadata and string inspection of a local file; no execution, extraction, or sample upload.
+- **MalwareBazaar:** optional hash-based provider metadata only; no sample upload or download. A provider result is not a verdict.
+- **Kali WSL inspection:** an optional API action using an allowlisted tool set through the local `wsl.exe -d kali-linux` distribution. It is environment-dependent, network-connected, and not a sandbox. The separate Kali VM/workspace and its connectivity have not been verified.
+
+The repository does not include the sample or raw evidence described in the static-analysis report. That report records that the sample was not executed and that no suitable local YARA ruleset was identified, so a YARA scan was not run. These are documented source-side claims, not a live verification of Kali or its current evidence.
+
+## Technology Stack
+
+- **Network analysis:** Zeek, Suricata, and Python adapters and project-rule scripts.
+- **API:** FastAPI, Pydantic, Uvicorn, and local JSON-based data stores.
+- **Dashboard:** Flutter and Dart, including the `http` and `material_ui` packages.
+- **Static file analysis:** project Python parser; optional local Kali WSL utilities as listed in the implementation.
+- **Testing:** pytest for Python and Flutter's test framework for Dart/Flutter.
+- **Supporting investigations:** TShark and RITA are used in separate documented workflows, not as components of the unified pipeline.
+
+## Project Structure
+
+```text
+api/                 FastAPI routes, local analysis, telemetry, and helpers
+docs/                Architecture, workflows, API, demo, and analysis guidance
+frontend/            Flutter Web application and tests
+reports/             Coverage matrix, incident reports, audit, and evidence reports
+schemas/             JSON schemas for supported analysis records
+scripts/             Offline pipeline, adapters, project rules, and local CLI
+tests/               Python API, parser, adapter, and pipeline tests
+```
+
+Raw PCAPs, Zeek/Suricata logs, samples, private analysis stores, credentials, and runtime outputs are local evidence, not source deliverables. Review files individually before publication; do not assume every workspace artifact is safe to publish.
+
+## Installation and Setup
+
+### Prerequisites
+
+- Python 3.10 or later.
+- Zeek and Suricata on `PATH` for a full pipeline run.
+- A usable Suricata configuration and rules file. The pipeline defaults are `/etc/suricata/suricata.yaml` and `/var/lib/suricata/rules/suricata.rules`; CLI arguments can override them.
+- Python dependencies from `requirements-dev.txt` for API and test use.
+- Flutter and a compatible Dart SDK for the dashboard. The repository's `frontend/pubspec.yaml` specifies Dart `^3.14.0`.
+
+### Python environment
+
+Run these commands from the repository root:
 
 ```bash
 python3 -m venv .venv
-. .venv/bin/activate
+```
+
+```bash
+source .venv/bin/activate
+```
+
+```bash
 python -m pip install -r requirements-dev.txt
 ```
 
-Run the Python tests:
+### Flutter dependencies and checks
 
-```bash
-python -m pytest -q
-```
-
-Run Flutter checks from `frontend/` in an environment with a working Flutter
-SDK:
+Run these commands from the `frontend/` directory:
 
 ```bash
 flutter pub get
+```
+
+```bash
 flutter analyze
+```
+
+```bash
 flutter test
 ```
 
-## Run a new offline analysis
+Use a Flutter SDK supported by the environment. A Windows-mounted SDK launcher may not work from Bash because of its support scripts; do not edit SDK files as a workaround.
 
-Use only a capture you are authorized to analyze. Keep the PCAP, Zeek logs,
-Suricata output, and generated alert bundle outside public Git. Confirm the
-tool/configuration paths for the local machine first:
+### Configuration
+
+| Setting | Purpose |
+|---|---|
+| `UNIFIED_ALERTS_PATH` | API input JSON. If unset, the API uses `unified/alerts.json` relative to its working directory. |
+| `MALWARE_ANALYSIS_STORE_PATH` | Local JSON case store used by Malware Intelligence routes. Keep it outside Git. |
+| `MALWAREBAZAAR_AUTH_KEY` | Optional backend-only credential for MalwareBazaar hash metadata. |
+| `MALWAREBAZAAR_ENV_FILE` | Optional protected file containing the provider key; otherwise the backend checks ignored `config/api.env`. |
+| `KALI_STATIC_ANALYSIS_ROOT` | Optional root for the local WSL inspection action; requests provide a relative path. |
+| `KALI_STATIC_WORKDIR` | Optional working directory for the WSL tool invocation. |
+
+The pipeline also accepts `--zeek-bin`, `--suricata-bin`, `--suricata-config`, `--suricata-rules`, and optional `--iocs` arguments. The IOC input is local JSON; it is not downloaded or queried over a network.
+
+The Kali API action requires an environment where `wsl.exe` can invoke a distribution named `kali-linux` and where the configured file path is accessible. This does not imply SSH connectivity to a separate Kali workspace.
+
+## Usage
+
+### Run an offline PCAP analysis
+
+Use only a capture authorized for analysis. Keep the input and generated evidence outside public Git. Check the available pipeline arguments:
 
 ```bash
 python scripts/run_offline_unified_pipeline.py --help
+```
+
+Run one analysis with an output directory that is absent or empty:
+
+```bash
 python scripts/run_offline_unified_pipeline.py \
   --pcap /path/to/authorized-capture.pcap \
   --out /path/to/new-local-run
 ```
 
-An explicit output directory must be absent or empty. The default is a unique
-directory under the system temporary directory. Review the run manifest,
-source counts, and limitations; zero alerts do not establish benign activity.
+If `--out` is omitted, the script creates a unique output directory under the system temporary directory. A successful run writes Zeek and Suricata outputs, adapter results, project findings, `unified/alerts.json`, `unified/alerts.csv`, and `run_manifest.json`.
 
-## Run the local API and dashboard
+### Combine existing capture outputs
 
-Point the API at a completed local run. Keep both services bound to loopback:
+The combiner accepts existing unified alert JSON files that contain capture
+metadata. Supply each capture output separately and choose a new or empty
+destination directory:
+
+```bash
+python scripts/combine_capture_alerts.py \
+  --input /path/to/capture-one/unified/alerts.json \
+  --input /path/to/capture-two/unified/alerts.json \
+  --out /path/to/new-combined-output
+```
+
+The combiner preserves capture IDs and alert provenance, writes JSON, CSV,
+and `combine_manifest.json`, and records input hashes by `capture_id` plus
+the output JSON hash. It concatenates records; it does not deduplicate
+cross-capture or cross-sensor alerts or establish causality. Keep all outputs
+outside the repository and verify the manifest before using the combined
+dataset.
+
+### Start the API
+
+From the repository root, point the API at the run output and a private case store:
 
 ```bash
 export UNIFIED_ALERTS_PATH="/path/to/new-local-run/unified/alerts.json"
-export MALWARE_ANALYSIS_STORE_PATH="/path/to/private-local-store/analyses.json"
+```
+
+```bash
+export MALWARE_ANALYSIS_STORE_PATH="/path/to/private-store/analyses.json"
+```
+
+```bash
 python -m uvicorn api.main:app --host 127.0.0.1 --port 8000
 ```
+
+Check the current service and dataset before presenting results:
+
+```bash
+curl -fsS http://127.0.0.1:8000/health
+```
+
+```bash
+curl -fsS http://127.0.0.1:8000/api/stats
+```
+
+These are usage instructions, not claims that a service or dataset is currently running.
+
+### Start the dashboard
 
 In another terminal:
 
 ```bash
 cd frontend
-flutter pub get
+```
+
+```bash
 flutter run -d web-server --web-hostname 127.0.0.1 --web-port 8080 \
   --dart-define=API_BASE_URL=http://127.0.0.1:8000
 ```
 
-Check `/health` and `/api/stats` and state the actual returned counts. The API
-has no authentication; do not expose it to a LAN or public network. Keep
-private stores, provider credentials, PCAPs, raw logs, and generated evidence
-outside version control.
+The dashboard uses the capture inventory and capture-scoped alert, statistics,
+detail, and network-analysis routes when capture metadata is available. Legacy
+single-dataset inputs remain supported and do not show a capture selector.
 
-## Safe interpretation and known limitations
+### Run local static file analysis
 
-- This is offline historical analysis, not live monitoring.
-- Similar alerts remain separate; the merge does not perform cross-sensor
-  deduplication or causal event correlation.
-- Project rules are heuristics with documented thresholds and limitations.
-- Malware string candidates and telemetry associations are unverified or
-  heuristic evidence, not validated indicators or attribution.
-- MalwareBazaar metadata is optional and depends on a backend-only credential;
-  no live provider success is claimed by this audit.
-- Keep this unauthenticated API loopback-only.
-- Do not execute suspicious files. Do not treat Kali WSL as an isolated
-  environment.
+Use only a file you are authorized to handle. Keep the JSON store private and outside the repository:
 
-Raw PCAPs, malware samples, credentials, raw Zeek/Suricata logs, runtime logs,
-and caches must not be published.
+```bash
+python scripts/analyze_local_malware_file.py \
+  --file /path/to/authorized-file \
+  --analysis-id case-001 \
+  --store /path/to/private-store/analyses.json \
+  --classification observed_fact
+```
+
+The CLI reads the file without executing or extracting it. Use `synthetic_fixture` only for harmless generated test fixtures.
+
+## Demo
+
+Use the [Final Demo Guide](docs/FINAL_DEMO_GUIDE.md) for the documented local walkthrough. Before presenting, confirm the API's configured dataset and show values returned by the running service rather than reusing counts from historical reports.
+
+The dashboard walkthrough can demonstrate capture selection when multiple
+captures are present, alert filtering, sorting, pagination, details,
+network-analysis summaries, and CSV export. If Malware Intelligence is shown,
+use cases actually present in the configured local store and label static
+results as descriptive evidence. Present provider metadata only if the current
+request succeeds. Demonstrate the optional Kali WSL action only after checking
+its configured root, file hash, distribution, and tools; do not imply that it
+connects to the separate Kali workspace.
+
+The repository does not contain the Kali sample or its raw analysis evidence. The static-analysis walkthrough therefore depends on evidence retained outside this repository.
+
+## Documentation
+
+- [Architecture](docs/architecture.md)
+- [Project workflow](docs/project_workflow.md)
+- [Backend API reference](docs/backend_api.md)
+- [Final demo guide](docs/FINAL_DEMO_GUIDE.md)
+- [Network evidence inventory](docs/evidence_inventory.md)
+- [Static-analysis integration notes](docs/malware_analysis_integration.md)
+- [Static-analysis runbook](docs/static_analysis_runbook.md)
+- [Static-analysis demo walkthrough](docs/static_analysis_demo_walkthrough.md)
+- [Static-analysis report](reports/static_analysis/final_static_analysis_report.md)
+- [Static-analysis evidence inventory](reports/static_analysis/evidence_inventory.md)
+- [Detection Coverage Matrix](reports/detection_coverage_matrix.md)
+- [Runner download incident report](reports/incident_runner_ilove.md)
+- [Web investigation incident report](reports/incident_webinvestigation.md)
+- [Netmetria incident report](reports/incident_netmetria.md)
+- [Integration and release report](reports/autonomous_integration_release_report.md)
+- [Kali static integration/access report](reports/KALI_STATIC_INTEGRATION_REPORT.md)
+
+The static-analysis report and inventory describe a synthetic ELF and evidence retained in the separate Kali workspace. Their file and hash details are documented records; the sample and raw evidence are not in Git.
+
+## Security Considerations
+
+- Analyze only data and files you are authorized to handle.
+- The API has no authentication. Bind it to loopback (`127.0.0.1`) and do not expose it to a LAN or public network. CORS is not an access-control mechanism.
+- Keep private stores, provider credentials, PCAPs, raw logs, samples, and generated results outside the repository.
+- Never execute suspicious files. The project's static parsers and optional inspection path do not provide a sandbox.
+- Kali WSL has network access; do not treat it as isolated malware-detonation infrastructure.
+- The Kali-static endpoint constrains paths and checks input size/hash. Do not broaden its tool allowlist or accept arbitrary paths/commands without a separate security review.
+- Treat alerts, static indicators, heuristic associations, and provider results as evidence to assess—not as confirmed compromise or attribution.
+
+## Limitations and Future Work
+
+### Current limitations
+
+- Processing is offline and PCAP-oriented; the pipeline handles one capture per run and does not provide live monitoring or automatic ingestion.
+- The merge preserves source records but does not deduplicate cross-sensor alerts or establish causal correlation.
+- The historical 155-alert output has incomplete source-file hash provenance, as described above.
+- Project rules are heuristics and require validation against representative benign and suspicious data.
+- The local static parser is limited in scope and is not a comprehensive malware-analysis engine.
+- There is no dynamic analysis, sandbox execution, automated response, or automated malware verdict.
+- The optional Kali WSL route is environment-dependent and has not been validated against the separate Kali workspace.
+- The unauthenticated API is suitable only for controlled local use.
+
+### Potential future work
+
+Possible improvements include stronger evaluation against representative
+benign and suspicious datasets, authenticated deployment controls, richer
+evidence-linked analysis, and integration with a properly isolated analysis
+environment. These are potential future directions, not current capabilities.

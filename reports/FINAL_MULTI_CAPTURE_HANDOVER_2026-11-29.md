@@ -2,10 +2,14 @@
 
 > **Historical handover; not current UI status.** This report records a
 > multi-capture dataset and QA run from 2026-11-29. A source audit on
-> 2026-12-02 found that the current tracked Flutter client does not call the
-> backend capture-inventory or network-analysis routes and the current
-> dashboard has no capture selector. The 155-row dataset and release described
-> here are outside Git and were not available for revalidation. Do not use the
+> 2026-12-02 found that the tracked Flutter client in this
+> `network-traffic-project` checkout does not call the backend capture-inventory
+> or network-analysis routes and has no capture selector. The 155-row dataset
+> is outside Git; its output hash and count have since been reverified, but its
+> source-hash provenance is incomplete because the original manifest retained
+> only one same-basename input hash and the 26-row source bundle was not found
+> in the workspaces searched for independent rehashing. The capture-aware UI
+> exists in the separate `soc-dashboard-main` checkout. Do not use the
 > readiness verdict or final steps below as the current demo procedure. The
 > backend capture routes remain implemented; use
 > [`docs/FINAL_DEMO_GUIDE.md`](../docs/FINAL_DEMO_GUIDE.md) for the current

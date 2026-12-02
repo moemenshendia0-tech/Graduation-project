@@ -61,7 +61,10 @@ executing or extracting it and writes metadata to an operator-selected local
 store. Imported telemetry may be normalized and submitted to the API by a
 separate producer. The Flutter view does not upload files or submit telemetry.
 MalwareBazaar provides optional hash metadata only. Kali WSL inspection is
-environment-dependent, network-connected, and not a sandbox.
+environment-dependent, network-connected, and not a sandbox. The backend
+invokes the local `kali-linux` WSL distro through `wsl.exe`; it does not connect
+over SSH to a separate Kali workspace. Configure and verify the analysis root,
+file hash, distro, and tool availability before using the optional action.
 
 ## Supporting documentation
 
@@ -69,3 +72,6 @@ environment-dependent, network-connected, and not a sandbox.
 - [Project runbook](project_runbook.md)
 - [Final demo guide](FINAL_DEMO_GUIDE.md)
 - [Evidence inventory](evidence_inventory.md)
+
+`team-workflow.md` is retained as a historical document and is not evidence
+of current team membership or role assignments.

@@ -8,10 +8,18 @@ raw engine logs, or generated alert bundle is included in the repository.
 Older reports describe datasets and browser runs stored outside Git; treat
 those as dated historical records, not as the current service configuration.
 
-The current Flutter dashboard displays alert statistics and alert records. It
-does not call the backend's capture-inventory or network-analysis routes, so
-there is no capture selector or network-analysis panel in the current UI.
-Confirm the actual dataset through the API before describing its counts.
+The Flutter dashboard supports capture selection and capture-scoped
+statistics, alert details, and network-analysis summaries when the configured
+dataset contains capture metadata. A legacy single-dataset file remains
+supported; in that case the selector is hidden. Confirm the configured data
+and counts through the API before describing them.
+
+The verified baseline has 129 alerts (127 Suricata, 2 Zeek). The verified
+multi-capture output has 155 alerts (149 Suricata, 6 Zeek), split into 129
+baseline rows and 26 rows from a second capture. The multi-capture output
+hash and count were reverified, but its historical manifest contains only one
+same-basename input hash; the 26-row source bundle was not found for an
+independent hash check. Do not present its source provenance as complete.
 
 ## Start a fresh local demo
 
@@ -68,24 +76,33 @@ editing SDK files.
 
 1. Show `/health` and `/api/stats`; state the configured dataset and returned
    counts, not a count copied from an older report.
-2. Demonstrate dashboard search, source/severity/rule filters, sorting,
-   pagination, alert details, and CSV export.
+2. If multiple captures are present, demonstrate the capture selector and
+   explain that it scopes the displayed data. Then show search,
+   source/severity/rule filters, sorting, pagination, alert details, and CSV
+   export.
 3. Explain that alert filtering and sorting occur client-side over records
    fetched from the API.
-4. If using Malware Intelligence, show only cases actually present in the
+4. Use the network-analysis section only for the selected dataset/capture and
+   explain that its aggregates are derived from alert rows, not independent
+   packet-level proof.
+5. If using Malware Intelligence, show only cases actually present in the
    configured local store. Explain that file metadata and printable-string
    candidates are bounded static evidence, not a malware verdict.
-5. Present MalwareBazaar results only if the current API request succeeds.
+6. Present MalwareBazaar results only if the current API request succeeds.
    The integration is metadata-only; missing credentials or a provider error
    must be shown as such.
-6. The optional Kali static-inspection action requires a configured local
-   analysis root and Kali WSL tools. Kali WSL is network-connected and is not
-   a sandbox; do not demonstrate it as an isolated guest or execute samples.
+7. The optional Kali static-inspection action requires a configured analysis
+   root, a matching case/file SHA-256, and the allowlisted tools in the local
+   `kali-linux` WSL distro. The backend invokes that distro through `wsl.exe`;
+   it does not connect over SSH to a separate Kali workspace. Verify the
+   configured path and tools before demonstrating. Kali WSL has network access
+   and is not a sandbox; do not execute samples.
 
 ## State limitations explicitly
 
-- The API exposes capture-inventory and network-analysis routes, but the
-  current Flutter dashboard does not consume them.
+- Capture selection and network-analysis summaries are available when the
+  configured alert data supports them; these features do not add live
+  monitoring or packet-level correlation.
 - There is no UI PCAP upload, file-analysis job, live-monitoring mode, or
   sandbox execution.
 - The Flutter client reads telemetry and findings but does not submit
@@ -94,8 +111,8 @@ editing SDK files.
   alerts or establish causal correlation.
 - RITA is a separate offline analysis path and is not surfaced by the API or
   dashboard.
-- Kali WSL configuration and tool availability were not verified in this
-  environment.
+- Kali WSL configuration, workspace connectivity, and tool availability were
+  not verified in this environment.
 - An alert, periodic connection, provider match, or heuristic association does
   not by itself prove execution, compromise, C2, or exfiltration.
 

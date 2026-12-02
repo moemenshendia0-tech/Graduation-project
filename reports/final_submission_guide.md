@@ -1,6 +1,6 @@
 # Final Submission Guide
 
-**Project:** Network Traffic Analysis and Detection Engineering
+**Project:** NetSentry — Network Threat Detection & Malware Intelligence Platform
 
 ## Project overview
 
@@ -26,14 +26,15 @@ notices. Similar cross-sensor alerts are not automatically deduplicated and
 temporal proximity is not proof of causality. Detection thresholds are triage
 values rather than validated precision/recall measures.
 
-The historical local demo bundle described in the November 2026 validation
-notes contained 137 alerts: 127 Suricata, 2 Zeek-log adapter, and 8
-ProjectDetector findings. Its recorded severity counts were 1 high, 59 medium,
-and 77 low. The old note recorded a SHA-256 for that external bundle and
-reported that 129 carried-forward alerts lacked top-level `evidence_refs`;
-the eight added ProjectDetector records had explicit row references. The
-bundle is not included in this repository, and these counts and hash were not
-reverified for this publication.
+The verified baseline bundle contains 129 alerts (127 Suricata and 2 Zeek).
+The verified multi-capture output contains 155 alerts (149 Suricata and 6
+Zeek), consisting of the 129 baseline rows and 26 rows from a second capture.
+The 155-row output hash and count were reverified, and its baseline subset
+matches the verified 129-alert bundle. The historical combine manifest has
+only one input-hash entry because both source files were named `alerts.json`;
+the 26-row source bundle was not found for an independent hash check. Its
+historical source provenance is therefore incomplete. These generated data
+files are outside this repository.
 
 The local PCAPs, generated logs, and demo outputs are not part of a clean Git
 checkout. Use only a capture with known authorization and provenance. The

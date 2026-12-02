@@ -4,8 +4,10 @@
 > remain a dated record of the 2026-11-29 QA session, not a current capability
 > claim. The tracked Flutter `ApiClient` and `DashboardScreen` in the present
 > checkout do not call `/api/captures` or `/api/network-analysis` and contain
-> no capture selector. The 155-row dataset and browser checks described later
-> are not reproducible from this source tree as a multi-capture UI workflow.
+> no capture selector. The 155-row dataset is outside Git; its output hash and
+> count were reverified on 2026-12-02, but its source-hash provenance is
+> incomplete. The browser checks described later are not reproducible from
+> this source tree as a multi-capture UI workflow.
 > The backend routes remain available. Use `docs/FINAL_DEMO_GUIDE.md` and
 > `reports/FINAL_PROJECT_AUDIT.md` for current status. The Flutter API client
 > has also since been wired to the existing Kali-static POST route; this
@@ -52,7 +54,7 @@ the legacy 129-alert file or the 129/137 provenance reconciliation above.
 | Area | Status | Evidence / boundary |
 |---|---|---|
 | Real capture inventory | **VERIFIED** | Read-only hash checks found the baseline hash under `pcap.pcap` and in the protected repo's `pcaps/baseline.pcap`, plus distinct FormBook, Runner, WebInvestigation, and netmetria PCAPs in the operator library. Only baseline and netmetria have preserved alert bundles used here; no PCAP was modified or reanalyzed. |
-| Combined dataset | **VERIFIED** | `scripts/combine_capture_alerts.py` produced 155 alerts (129 baseline + 26 netmetria), SHA-256 `00b207d41bb3a28b86e93df4b0497860e7ed8f9ea9accb02d40cf8e488080e6f`. Inputs hash to `926cdfa54109e3c6e3e6f1858690f77aff1630cc4d9b197806e85dd74a096187` and `b31f51c43686d41eb59d6871f5a1cab1a91de5230e88616284df1654f84ff815`. No absolute paths are embedded in alert rows. |
+| Combined dataset | **OUTPUT VERIFIED; SOURCE PROVENANCE PARTIAL** | The 155-row output hash is `00b207d41bb3a28b86e93df4b0497860e7ed8f9ea9accb02d40cf8e488080e6f`. The baseline 129-row subset matches the verified 129-alert dataset. Its historical manifest has only one `inputs` entry (`alerts.json`, SHA-256 `b31f51c43686d41eb59d6871f5a1cab1a91de5230e88616284df1654f84ff815`) because both input files shared a basename. The 26-row Netmetria source bundle was not found in the workspaces searched, so its input-file hash cannot be independently rechecked. No absolute paths are embedded in alert rows. |
 | Backend capture API | **VERIFIED** | New loopback API on `127.0.0.1:8131`: `/health` 200; `/api/captures` two captures with counts 129/26; filtered lists 129 and 26; combined list 155; capture-scoped stats and network analysis both 26; correct-capture detail 200; wrong-capture detail 404; unknown capture 404; no source paths returned. |
 | Frontend capture UI | **VERIFIED** | Widget tests confirm the selector is hidden for legacy single-capture inventories, visible for two captures, and that selection plus detail loading send `capture_id`. `api_client_test.dart` verifies all capture-aware routes. CSV includes capture provenance columns only when present. |
 | Python tests | **VERIFIED** | Full suite after all backend/script changes: **208 passed, 1 warning, 7 subtests passed**; focused multi-capture file: **9 passed**. |
@@ -60,3 +62,19 @@ the legacy 129-alert file or the 129/137 provenance reconciliation above.
 | Durable release | **VERIFIED** | Windows-native `flutter build web --release --dart-define=API_BASE_URL=http://127.0.0.1:8131` compiled into a native temp directory because direct WSL-UNC output fails on font/shader files, then copied to the new durable directory `<release-root>/flutter-web-20261129T201235Z-multi-capture`. `main.dart.js` contains the 8131 base URL and no 8000 base URL. `SHA256SUMS` and `RELEASE_MANIFEST.json` are present and checksum verification passed. The old 8124 build was not replaced. |
 | Static release smoke | **VERIFIED** | New loopback server on `127.0.0.1:8132` served the durable release; no existing port was reused. Pointer-level browser interaction and clipboard paste remain **NOT VERIFIED** in this harness. |
 | Integrity | **VERIFIED** | Main HEAD remained `dcd5c211d728eb7d7c16fed7f724ab3140ceb552`; no staged changes; protected HEAD remained `9d8c4dd12e57d3d16c930d3ce66722cc013225fd`. `config/api.env` contents were not read or printed, and no malware was downloaded or executed. |
+
+### Current audit follow-up — 2026-12-02
+
+The combiner in this checkout now keys future manifest input hashes by
+validated `capture_id`; its regression test uses two directories containing
+the same `alerts.json` basename and checks both input hashes and the output
+hash. The full Python suite in this checkout passed **205 tests** (1 warning,
+7 subtests); the focused multi-capture suite passed **9 tests**. The separate
+`soc-dashboard-main` backend suite passed **208 tests**, and its Flutter
+analysis reported no issues with **59 Flutter tests passed**. Those Flutter
+results are for that separate dashboard checkout, not this checkout's later
+Flutter changes. Actual-data API route checks used `TestClient`. A temporary
+loopback-only API and Flutter web app were started from `soc-dashboard-main`;
+the browser displayed `API connected` and the 129-alert summary. Both
+temporary services were stopped after the check. The 129-alert dataset,
+155-alert release, and malware store hashes remained unchanged.

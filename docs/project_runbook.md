@@ -190,7 +190,33 @@ Expected output structure (root path is printed by the runner):
 
 unified/alerts.json contains source_metadata and per-source counts for the Zeek-log adapter, Suricata adapter, and project findings, plus the merged candidate records and a disclaimer. `alert_origin` distinguishes engine alerts from project-generated findings. The CSV serializes evidence references and related events as JSON strings. Zero alerts are a valid output and do not establish that a capture is benign. Candidate alerts alone do not prove execution, compromise, C2, or exfiltration. Keep generated raw logs local and preserve the input capture unchanged.
 
-Automated orchestration tests mock external commands; an actual offline run is required separately to validate installed tool/configuration compatibility. The 2026-11-21 run recorded in `reports/FINALIZATION_REPORT.md` is the historical 129-alert baseline. The later final local bundle includes those 129 adapter records plus 8 `ProjectDetector` findings; it is stored outside Git. This does not perform cross-sensor deduplication or assert causal correlation.
+Automated orchestration tests mock external commands; an actual offline run is required separately to validate installed tool/configuration compatibility. The 2026-11-21 run recorded in `reports/FINALIZATION_REPORT.md` is the
+historical 129-alert baseline. Later project-generated findings were saved in
+a separate historical bundle outside Git; do not treat that artifact as the
+current demo dataset. The verified baseline and multi-capture demo outputs,
+with their provenance limitations, are summarized in the
+[README](../README.md). Combining outputs does not deduplicate cross-sensor
+alerts or assert causal correlation.
+
+### Combine completed capture outputs
+
+The combiner accepts existing `unified/alerts.json` files with capture
+metadata. Use a new or empty output directory and keep it outside the
+repository:
+
+```bash
+python3 scripts/combine_capture_alerts.py \
+  --input /path/to/capture-one/unified/alerts.json \
+  --input /path/to/capture-two/unified/alerts.json \
+  --out /path/to/new-combined-output
+```
+
+It writes `alerts.json`, `alerts.csv`, and `combine_manifest.json`. Input
+hashes are keyed by `capture_id` so same-basename inputs do not collide; the
+manifest also records the combined JSON hash and counts. The tool concatenates
+alerts with capture provenance, but performs no deduplication or causal
+correlation. Review the manifest and verify the source files before using the
+combined result.
 
 ### API and dashboard demonstration
 
@@ -210,11 +236,19 @@ curl -fsS http://127.0.0.1:8000/api/stats
 curl -fsS 'http://127.0.0.1:8000/api/alerts?page=1&page_size=5'
 ```
 
-The current Flutter dashboard calls `/health`, `/api/alerts`, `/api/alerts/{alert_id}`, and `/api/stats`. It performs search, source/severity/rule filtering, sorting, pagination, details, and CSV export in the client. The backend also has `/api/captures` and `/api/network-analysis` routes, but the Flutter dashboard does not call them; there is no capture selector or network-analysis panel in the current UI. Treat the 129-, 137-, and 155-row datasets and prior browser checks in dated QA reports as historical artifacts, not as the current service configuration.
+The capture-aware Flutter dashboard calls `/health`, `/api/captures`,
+`/api/alerts`, `/api/alerts/{alert_id}`, `/api/stats`, and
+`/api/network-analysis`. When capture metadata is available, the selector
+scopes alert pages, statistics, details, and network-analysis summaries.
+Legacy single-dataset files remain supported and do not show a selector.
+Search, source/severity/rule filtering, sorting, pagination, details, and CSV
+export are performed in the client. Confirm the configured file and actual
+API totals before presenting; historical datasets and browser checks are not
+the current service configuration.
 
 The Malware Intelligence screen reads local analysis cases, events, findings, and sample-hash matches; it can request optional provider hash metadata and an optional Kali WSL static inspection. The UI does not upload samples or submit telemetry events. Event ingestion requires a separate producer. MalwareBazaar is metadata-only. Kali WSL is network-connected and is not an isolated sandbox; the Kali guest workspace and tool availability were not verified in this environment.
 
-Keep both services bound to loopback. The API has no authentication. Do not claim a provider result, static candidate, alert, or heuristic association proves compromise, C2, or exfiltration. See [`docs/FINAL_DEMO_GUIDE.md`](FINAL_DEMO_GUIDE.md) for the current walkthrough and [`reports/FINAL_PROJECT_AUDIT.md`](../reports/FINAL_PROJECT_AUDIT.md) for the source-boundary audit.
+Keep both services bound to loopback. The API has no authentication. Do not claim a provider result, static candidate, alert, or heuristic association proves compromise, C2, or exfiltration. See [`docs/FINAL_DEMO_GUIDE.md`](FINAL_DEMO_GUIDE.md) for the current walkthrough and [`reports/autonomous_integration_release_report.md`](../reports/autonomous_integration_release_report.md) for the latest integration status.
 
 ## 9. Reviewed Investigation Notes
 

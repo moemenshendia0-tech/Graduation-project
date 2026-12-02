@@ -136,11 +136,11 @@ def combine(specs: list[dict[str, Any]], out_dir: Path) -> Path:
     for spec in specs:
         input_path: Path = spec["path"]
         payload = read_json(input_path)
-        input_hashes[input_path.name] = sha256_file(input_path)
         capture = safe_capture(spec["metadata"], input_path)
         if capture["capture_id"] in seen_ids:
             raise CombineError(f"Duplicate capture_id: {capture['capture_id']}")
         seen_ids.add(capture["capture_id"])
+        input_hashes[capture["capture_id"]] = sha256_file(input_path)
         captures.append(capture)
         for alert in payload["alerts"]:
             if not isinstance(alert, dict):

@@ -6,12 +6,11 @@ paths and environment placeholders so it can be published safely. Captures are
 not bundled with the repository.
 
 **Current-source note (2026-12-02):** Dataset hashes and counts below are
-preserved historical evidence from dated local runs; they do not establish the
-data currently configured in an API process. The tracked Flutter dashboard
-does not call the capture-inventory or network-analysis routes, so the
-historical 155-row combined bundle is not a current multi-capture UI demo.
-See [`FINAL_DEMO_GUIDE.md`](FINAL_DEMO_GUIDE.md) for the current interface
-boundary.
+preserved evidence from dated local runs; they do not establish the data
+currently configured in an API process. The Flutter dashboard supports
+capture selection and network-analysis summaries when capture metadata is
+available. See [`FINAL_DEMO_GUIDE.md`](FINAL_DEMO_GUIDE.md) for the current
+interface and provenance boundaries.
 
 ## 1. Capture inventory
 
@@ -36,33 +35,33 @@ Simulation captures:
 | `simulations/beaconing/s02_modeA_v6.pcap` | 64,553 | `2c512dd9c5a95a2c14e67fd47b5b0660b6ae8dc77fc30c1196858e4121df59f7` |
 | `simulations/beaconing/s02_modeA_v2.pcap` | 23,655 | `4b0cde2358d38ef5ebaa82b0da7a31304ba5d57e209fbbcd2394df28a3fba197` |
 
-The 129-alert dashboard bundle is the Suricata + Zeek subset of the separate
-137-alert integration artifact; they are not independent captures.
-
 | Bundle | Records | SHA-256 |
 |---|---:|---|
-| 137-record integration artifact | 127 Suricata, 2 Zeek, 8 ProjectDetector | `9f21296629cd687b7ae94900a451aafa4665a777436ef2555fab30d6afcdfdab` |
 | 129-record demo bundle | 127 Suricata, 2 Zeek | `926cdfa54109e3c6e3e6f1858690f77aff1630cc4d9b197806e85dd74a096187` |
 
 ### Verified two-capture alert bundle (2026-11-29)
 
-The graduation demo uses a new combined dataset, not a new PCAP analysis. It is
-built from two already preserved alert bundles with different source PCAP
-hashes. The local release file is
+The historical graduation release is a combined dataset, not a new PCAP
+analysis. Its output file is
 `<release-root>/multi-capture-alerts-20261129-opencode/alerts.json`
 (SHA-256 `00b207d41bb3a28b86e93df4b0497860e7ed8f9ea9accb02d40cf8e488080e6f`,
 155 alerts). The combined rows are 149 Suricata + 6 Zeek, with severity HIGH 1,
 MEDIUM 60, LOW 94. These are alert records requiring review, not confirmed
-attacks.
+attacks. The output count/hash were reverified, and the 129 baseline rows
+match the verified baseline bundle.
 
-| Capture ID | Source bundle SHA-256 | Tied PCAP SHA-256 | Rows | Status |
+| Capture ID | Historically recorded source bundle SHA-256 | Recorded PCAP SHA-256 | Rows | Verification status |
 |---|---|---|---:|---|
-| `cap-baseline-a38267943a7bf3b0e` | `926cdfa54109e3c6e3e6f1858690f77aff1630cc4d9b197806e85dd74a096187` | `a38267943a7bf3b0e445d7e51cb0a68b3dee797d67081bc9a033f73d079c0f50` | 129 | Hash-verified historical baseline; the file was found under another filename, not at the old `baseline.pcap` path |
-| `cap-netmetria-84e66539101bcf14` | `b31f51c43686d41eb59d6871f5a1cab1a91de5230e88616284df1654f84ff815` | `84e66539101bcf14d28ca97c26674096f4afc53e9370a5dd0ef77069cdf850e6` | 26 | Hash-verified distinct capture; its alert bundle was produced by the preserved phase2 netmetria integration |
+| `cap-baseline-a38267943a7bf3b0e` | `926cdfa54109e3c6e3e6f1858690f77aff1630cc4d9b197806e85dd74a096187` | `a38267943a7bf3b0e445d7e51cb0a68b3dee797d67081bc9a033f73d079c0f50` | 129 | Baseline bundle hash verified against the preserved 129-alert dataset |
+| `cap-netmetria-84e66539101bcf14` | `b31f51c43686d41eb59d6871f5a1cab1a91de5230e88616284df1654f84ff815` | `84e66539101bcf14d28ca97c26674096f4afc53e9370a5dd0ef77069cdf850e6` | 26 | Historical hash only; the manifest contains one same-basename input entry, the source bundle was not found, and its hash cannot be independently rechecked or attributed |
 
-The 137-alert integration artifact remains baseline-derived and is not one of
-these two captures. FormBook, Runner, and WebInvestigation PCAPs were found and
-hash-verified in the operator capture library but have no verified current
+The second source bundle was not found in the workspaces searched, so its
+historical input hash cannot be independently rechecked. The original
+`combine_manifest.json` has only one `inputs` entry because both input files
+were named `alerts.json`; the manifest does not prove which source file that
+hash identifies. This historical provenance gap is not repaired by the
+current combiner fix. FormBook, Runner, and WebInvestigation PCAPs were found
+and hash-verified in the operator capture library but have no verified current
 unified alert bundle in this release; they are not presented as loaded captures.
 Read-only simulation captures remain historical/QA material and were not
 reanalyzed.
@@ -203,3 +202,18 @@ Observed results:
 Limits: no real sample is available from the reviewed PCAPs because the pipeline does
 not extract payloads. These results demonstrate tool invocation and parsing only; they
 do not classify, attribute, or prove anything malicious.
+
+## 8. Separate Kali deliverables access check (2026-12-02)
+
+The existing local synthetic fixtures and analyzer tests are documented above
+and in `tests/test_malware_static.py` and `tests/test_kali_static.py`. They are
+generated for tests; they are not transferred samples or evidence from the
+separate Kali workspace.
+
+The WSL SSH config is absent. The existing Windows SSH config contains a
+`kali` entry for `127.0.0.1:2222`, but the WSL connection using that config was
+refused. Its expected reports, runbook, walkthrough, and SHA-256 manifest were
+therefore not inspected, hashed, or transferred. No claim is made that the
+separate workspace is connected to the application. See [the Kali static
+integration report](../reports/KALI_STATIC_INTEGRATION_REPORT.md) for the
+access result and safe next steps.
