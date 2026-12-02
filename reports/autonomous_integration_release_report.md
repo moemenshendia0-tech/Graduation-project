@@ -1,5 +1,10 @@
 # Autonomous Integration and Release Report
 
+> **Current-status notice (2026-12-02):** This report contains historical
+> release records, including earlier pushes. The local closure status at the
+> end of this file supersedes earlier statements about current branches and
+> publication. No push was performed during this closure.
+
 ## Backup
 
 - External backup: A private archive containing the preserved worktree and Git history bundle; it remains outside the repository and was not modified.
@@ -197,3 +202,91 @@ report-only verification update.
 The local untracked Zeek evidence directories listed above, PCAPs, generated
 logs, ignored backups, stash, and external backup remain preserved and
 unpublished.
+
+## Final local closure status (2026-12-02)
+
+This section records the final local integration work and supersedes earlier
+current-state statements where they differ. Earlier entries remain as
+historical records of their respective dates.
+
+### Git integration
+
+- The Dashboard and Network Analysis working directories both point to the
+  same GitHub origin, `moemenshendia0-tech/Graduation-project`, despite being
+  intended as separate checkouts. No push was made; publishing either
+  divergent local `main` tree to that shared remote would require an explicit
+  decision about the repository boundary.
+- Network Analysis `main` received commit `31c9b26` with reviewed documentation,
+  the capture combiner input-hash correction, and its regression test.
+- Dashboard `main` retained its capture-aware API and Flutter source. The
+  reviewed upstream history was recorded with an `ours` merge rather than
+  replacing that source snapshot (`efa6af1`). It then incorporated the Network
+  Analysis documentation commit locally (`12b3786`). Commit `ef2d81b` preserves
+  `docs/team-workflow.md` with a note that its roles and scenarios are
+  historical planning material, not proof of team membership or completed
+  activity.
+- `feature/unified-detection-pipeline`, `feature/malware-intelligence`, and
+  `backup-before-remote-merge-40c4be1` contain no commits unique to their
+  branches relative to Network Analysis `main`; no separate feature merge was
+  necessary.
+- Untracked Dashboard reports and unusual filenames, as well as local
+  simulation evidence and backups in the Network Analysis checkout, were
+  preserved and not staged.
+
+### Current verification
+
+- Network Analysis Python suite: **205 passed, 7 subtests passed**, with one
+  non-failing Starlette/httpx deprecation warning.
+- Dashboard Python suite: **208 passed, 7 subtests passed**, with the same
+  non-failing deprecation warning.
+- Flutter analysis reported no issues and **59 tests passed** in the earlier
+  verified run. No Flutter source changed during this closure.
+- `bash -n simulations/beaconing/smoke_test.sh`: passed. The smoke script was
+  not executed.
+- The static-analysis SHA-256 manifest and all three lab-beacon PCAP
+  `SHA256SUMS` manifests passed. The 2026-11-02 capture hash in
+  `analysis_summary.txt` also matched the local PCAP. PCAPs remain local.
+- All 17 relative links in the rewritten README resolve; its Markdown code
+  fences are balanced. `git diff --check` passed for both working trees.
+- The reviewed publication commit contains only 19 allowlisted documentation,
+  source, test, and safe metadata paths. No PCAP/PCAPNG, raw engine/runtime
+  logs, executable, secret, cache, or database file was staged.
+
+### Data and evidence limits
+
+- Baseline: **129 alerts** (127 Suricata, 2 Zeek), SHA-256
+  `926cdfa54109e3c6e3e6f1858690f77aff1630cc4d9b197806e85dd74a096187`.
+- Multi-capture output: **155 alerts** from a 129-row capture and a 26-row
+  capture, SHA-256
+  `00b207d41bb3a28b86e93df4b0497860e7ed8f9ea9accb02d40cf8e488080e6f`.
+  The combined output hash and counts were verified. The historical manifest
+  does not independently identify the 26-row source hash, so that source
+  provenance remains incomplete.
+- The static-analysis subject is a synthetic ELF fixture, not evidence of
+  real malware. No sample was executed.
+- Current SSH access to the separate Kali workspace was refused; the earlier
+  transfer record is historical and does not establish current Kali
+  availability.
+- Alerts, static strings, provider metadata, periodicity, and heuristic
+  associations are investigation leads, not proof of compromise, C2,
+  exfiltration, execution, or causality. MalwareBazaar is optional; no
+  sandbox, live monitoring, upload flow, or automated response is claimed.
+
+### Excluded local files and remaining constraint
+
+The following local material remains preserved and unpublished:
+
+- Dashboard untracked reports and unusual files: `reports/FINAL_PROJECT_AUDIT.md`,
+  `reports/kali_static_analysis_readiness_2026-11-27.md`,
+  `reports/overnight_work_handoff_2026-11-28.md`, `tatus --short --branch`,
+  and `-files --others --exclude-standard`.
+- Network Analysis evidence and backups: `simulations/lab_sim/lab_sim_20261103_232117/zeek/`,
+  `zeek-test/`, `zeek/baseline/`, `zeek/baseline_zeek810_20261027/`, and
+  `reports/static_analysis/pre_evidence_path_fix_20261202_014852/`, together
+  with all local PCAPs and generated raw logs.
+
+No evidence was deleted, moved, or staged. The remaining release blocker is
+the shared remote origin for two independently maintained working directories;
+the intended GitHub repository boundary must be confirmed before any push.
+For setup and demo commands, use the verified, path-parameterized instructions
+in the [README](../README.md) and [final demo guide](../docs/FINAL_DEMO_GUIDE.md).
