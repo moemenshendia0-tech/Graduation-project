@@ -217,14 +217,17 @@ historical records of their respective dates.
   divergent local `main` tree to that shared remote would require an explicit
   decision about the repository boundary.
 - Network Analysis `main` received commit `31c9b26` with reviewed documentation,
-  the capture combiner input-hash correction, and its regression test.
+  the capture combiner input-hash correction, and its regression test. The
+  follow-up closure report and documentation-mode corrections are in
+  `b1b9410`.
 - Dashboard `main` retained its capture-aware API and Flutter source. The
   reviewed upstream history was recorded with an `ours` merge rather than
   replacing that source snapshot (`efa6af1`). It then incorporated the Network
   Analysis documentation commit locally (`12b3786`). Commit `ef2d81b` preserves
   `docs/team-workflow.md` with a note that its roles and scenarios are
   historical planning material, not proof of team membership or completed
-  activity.
+  activity. Dashboard `main` also integrated the closure report locally in
+  `87377a1`.
 - `feature/unified-detection-pipeline`, `feature/malware-intelligence`, and
   `backup-before-remote-merge-40c4be1` contain no commits unique to their
   branches relative to Network Analysis `main`; no separate feature merge was
@@ -285,8 +288,9 @@ The following local material remains preserved and unpublished:
   `reports/static_analysis/pre_evidence_path_fix_20261202_014852/`, together
   with all local PCAPs and generated raw logs.
 
-No evidence was deleted, moved, or staged. The remaining release blocker is
-the shared remote origin for two independently maintained working directories;
-the intended GitHub repository boundary must be confirmed before any push.
+No excluded local evidence was deleted, moved, or staged. The remaining
+release blocker is the shared remote origin for two independently maintained
+working directories; the intended GitHub repository boundary must be
+confirmed before any push.
 For setup and demo commands, use the verified, path-parameterized instructions
 in the [README](../README.md) and [final demo guide](../docs/FINAL_DEMO_GUIDE.md).
