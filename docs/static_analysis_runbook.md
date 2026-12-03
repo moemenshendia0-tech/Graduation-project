@@ -72,6 +72,24 @@ It was not suitable for this synthetic ELF. The documented scan status is
 its scope first, then scan the sample as data with the local YARA executable;
 do not download rules. A no-match result would not prove the file benign.
 
+The API's Kali action supports an optional reviewed rule directory through
+`KALI_YARA_RULES_DIR`. No rules are bundled with the repository and no
+directory is configured by default, so the tool reports `not_run`. When an
+administrator configures a directory:
+
+- it must be an absolute, non-symlinked directory visible to Kali WSL (use a
+  `/mnt/c/...` path when the API runs inside WSL);
+- it may contain only regular `.yar` and `.yara` files, with a total size of
+  at most 1 MiB and no empty files;
+- YARA is then invoked as `yara --no-warnings <rules-dir> <sample>` through the
+  same fixed allowlist, timeout, output cap, and hash check as the other tools.
+
+Review every rule's provenance and licence before placing it there. Do not
+download unreviewed rules and do not present a rule match as a malware verdict.
+The repository's `tests/fixtures/yara/integration_test.yar` rule is explicitly
+test-only and must not be used as a production detection rule.
+
+
 ## Interpretation and reporting
 
 Separate directly observed values (hashes, ELF fields, strings, imports, and

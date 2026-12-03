@@ -23,6 +23,8 @@ MAX_TOOL_OUTPUT_BYTES = 24 * 1024
 TOOL_TIMEOUT_SECONDS = 12
 HOST_TIMEOUT_SECONDS = TOOL_TIMEOUT_SECONDS + 3
 SHA256_RE = re.compile(r"^[a-f0-9]{64}$")
+YARA_RULE_SUFFIXES = frozenset({".yar", ".yara"})
+MAX_YARA_RULES_BYTES = 1024 * 1024
 
 
 class KaliStaticError(ValueError):
@@ -97,6 +99,65 @@ def _hash_file(path: Path) -> str:
         for chunk in iter(lambda: source.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _yara_rule_files() -> list[Path] | None:
+    """Return operator-supplied reviewed rule files, if configured.
+
+    No rules are bundled with the project. The directory must be an absolute,
+    non-symlinked directory containing only regular ``.yar``/``.yara`` files.
+    A configured but invalid directory is surfaced as an error rather than
+    silently disabling the scan.
+    """
+    raw = os.environ.get("KALI_YARA_RULES_DIR", "").strip()
+    if not raw:
+        return None
+    root = Path(raw).expanduser()
+    if not root.is_absolute() or root.is_symlink() or not root.is_dir():
+        raise KaliStaticError(
+            "yara_rules_invalid",
+            "The configured YARA rules directory is unavailable or invalid",
+            503,
+        )
+    total = 0
+    rule_files: list[Path] = []
+    for entry in sorted(root.iterdir()):
+        if entry.suffix.casefold() not in YARA_RULE_SUFFIXES:
+            continue
+        if entry.is_symlink() or not entry.is_file():
+            raise KaliStaticError(
+                "yara_rules_invalid",
+                "The configured YARA rules directory contains an unsupported entry",
+                503,
+            )
+        size = entry.stat().st_size
+        if size <= 0:
+            raise KaliStaticError(
+                "yara_rules_invalid",
+                "The configured YARA rules directory contains an empty rule file",
+                503,
+            )
+        total += size
+        if total > MAX_YARA_RULES_BYTES:
+            raise KaliStaticError(
+                "yara_rules_invalid",
+                "The configured YARA rules exceed the 1 MiB limit",
+                503,
+            )
+        rule_files.append(entry)
+    return rule_files or None
+
+
+def _yara_scan_result(rules: list[Path] | None, error: str | None, sample_path: str) -> dict[str, Any]:
+    if error is not None:
+        return {"status": "unavailable", "output": error}
+    if not rules:
+        return {
+            "status": "not_run",
+            "output": "No reviewed local YARA rule set is configured",
+        }
+    return _run("/usr/bin/yara", ("--no-warnings", *[str(rule) for rule in rules]), sample_path)
+
 
 
 def _safe_child_environment() -> dict[str, str]:
@@ -198,11 +259,17 @@ def inspect_sample(relative_path: str, expected_sha256: str) -> dict[str, Any]:
 
     results: dict[str, Any] = {}
     versions: dict[str, Any] = {}
+    yara_rules: list[Path] | None = None
+    yara_rules_error: str | None = None
+    try:
+        yara_rules = _yara_rule_files()
+    except KaliStaticError as exc:
+        yara_rules_error = exc.message
     limitations = [
         "Kali WSL has network connectivity and is not an isolated malware sandbox.",
         "Static tool output is descriptive evidence only; it is not a malware verdict.",
         "No sample was executed, extracted, uploaded, or sent to a provider.",
-        "YARA is reported without scanning because no project rules are configured.",
+        "YARA rules are operator-supplied and are not bundled with this project; a match is rule-specific evidence, not a malware verdict.",
         "capa is unavailable unless a reviewed, locally supplied installation is present.",
         "ClamAV signature availability is not changed or refreshed by this workflow.",
     ]
@@ -215,10 +282,13 @@ def inspect_sample(relative_path: str, expected_sha256: str) -> dict[str, Any]:
             version = {"status": "unavailable", "output": "Tool is not installed or could not be queried"}
         versions[name] = version
         if name == "yara":
-            results[name] = {
-                "status": "not_run" if version["status"] == "available" else "unavailable",
-                "output": "No reviewed local YARA rule set is configured" if version["status"] == "available" else "YARA is not installed in Kali WSL",
-            }
+            if version["status"] == "available":
+                results[name] = _yara_scan_result(yara_rules, yara_rules_error, str(path))
+            else:
+                results[name] = {
+                    "status": "unavailable",
+                    "output": "YARA is not installed in Kali WSL",
+                }
         elif version["status"] != "available":
             results[name] = version
         else:

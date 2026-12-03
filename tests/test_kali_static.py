@@ -131,6 +131,64 @@ def test_tool_timeout_is_enforced(tmp_path, monkeypatch):
     assert result["status"] == "timeout"
 
 
+def test_yara_uses_configured_reviewed_rule_directory(tmp_path, monkeypatch):
+    root = tmp_path / "samples"
+    root.mkdir()
+    sample = root / "fixture.bin"
+    sample.write_bytes(b"NetSentry benign ELF fixture")
+    digest = hashlib.sha256(sample.read_bytes()).hexdigest()
+    rules = tmp_path / "test-only-rules"
+    rules.mkdir()
+    (rules / "integration-test.yar").write_text(
+        'rule Test_Only { strings: $a = "NetSentry benign ELF fixture" condition: $a }\n',
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("KALI_STATIC_ANALYSIS_ROOT", str(root))
+    monkeypatch.setenv("KALI_YARA_RULES_DIR", str(rules))
+    monkeypatch.setattr(kali_static.shutil, "which", lambda _: "/usr/bin/wsl.exe")
+    calls = []
+
+    def fake_run(executable, args, sample_path=None):
+        calls.append((executable, args, sample_path))
+        if executable == "/usr/bin/yara" and sample_path is not None:
+            return {"status": "complete", "exit_code": 0, "output": "Test_Only <selected-sample>", "output_truncated": False}
+        return {"status": "complete", "exit_code": 0, "output": "tool version", "output_truncated": False}
+
+    monkeypatch.setattr(kali_static, "_run", fake_run)
+    result = kali_static.inspect_sample("fixture.bin", digest)
+
+    assert result["tools"]["yara"]["status"] == "complete"
+    yara_scans = [call for call in calls if call[0] == "/usr/bin/yara" and call[2] is not None]
+    assert len(yara_scans) == 1
+    assert str(rules / "integration-test.yar") in yara_scans[0][1]
+    assert yara_scans[0][2] == str(sample)
+
+
+def test_yara_reports_not_run_without_rules_and_survives_invalid_config(tmp_path, monkeypatch):
+    root = tmp_path / "samples"
+    root.mkdir()
+    sample = root / "fixture.bin"
+    sample.write_bytes(b"HARMLESS SYNTHETIC TEST DATA")
+    digest = hashlib.sha256(sample.read_bytes()).hexdigest()
+    monkeypatch.setenv("KALI_STATIC_ANALYSIS_ROOT", str(root))
+    monkeypatch.delenv("KALI_YARA_RULES_DIR", raising=False)
+    monkeypatch.setattr(kali_static.shutil, "which", lambda _: "/usr/bin/wsl.exe")
+    monkeypatch.setattr(
+        kali_static,
+        "_run",
+        lambda *args, **kwargs: {"status": "complete", "exit_code": 0, "output": "tool version", "output_truncated": False},
+    )
+
+    result = kali_static.inspect_sample("fixture.bin", digest)
+    assert result["tools"]["yara"]["status"] == "not_run"
+
+    monkeypatch.setenv("KALI_YARA_RULES_DIR", str(tmp_path / "missing-rules"))
+    result = kali_static.inspect_sample("fixture.bin", digest)
+    assert result["tools"]["yara"]["status"] == "unavailable"
+    assert "unavailable or invalid" in result["tools"]["yara"]["output"]
+    assert result["status"] == "partial"
+
+
 def test_analysis_endpoint_persists_kali_results_without_path_or_verdict(tmp_path, monkeypatch):
     root = tmp_path / "samples"
     root.mkdir()

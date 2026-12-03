@@ -8,6 +8,13 @@ NetSentry is a defensive cybersecurity threat detection, investigation, and malw
 
 The project helps organize evidence for investigation. Alerts, indicators, and provider results are leads to assess—not proof of compromise, command-and-control (C2), data exfiltration, or malware execution.
 
+## Final delivery documents
+
+- [Final technical report](reports/FINAL_TECHNICAL_REPORT_2026-12-03.md) — implementation, live verification, Kali/static-analysis results, tests, and limitations.
+- [Professor demonstration guide](docs/FINAL_DEMO_GUIDE.md) — the short, six-step walkthrough.
+- [155-alert restore and verification record](reports/RESTORE_155_2026-12-02.md) — runtime restore, provenance, and checks.
+- [Start the verified local demo](#start-the-verified-local-demo) — one-command launcher.
+
 ## Project Overview
 
 Network investigations involve multiple tools and output formats. Analysts need to review observations from different sources while preserving where each record came from and what evidence supports it. Malware-file metadata and network telemetry may also be available through separate workflows; a relationship between them must not be assumed without supporting evidence.
@@ -63,7 +70,7 @@ input hashes by validated `capture_id`; this does not repair the old manifest.
 - Flutter dashboard for capture selection, capture-scoped statistics and network analysis, alert search and filters, sorting, pagination, alert details, and CSV export.
 - Local static-analysis CLI for bounded PE/ELF metadata and printable strings, with schema-validated JSON case storage.
 - Optional MalwareBazaar hash-metadata lookup. The integration does not upload or download sample files.
-- An optional Kali WSL inspection API action with a fixed tool allowlist and input/output limits. Its availability depends on the local environment and is not validated here.
+- An optional Kali WSL inspection API action with a fixed tool allowlist and input/output limits. It was verified locally on 2026-12-03 with the installed `kali-linux` WSL distribution and a synthetic benign ELF; availability remains environment-dependent and is not a sandbox.
 
 ### Not implemented or not available as an integrated capability
 
@@ -119,9 +126,9 @@ Keep these capabilities distinct:
 
 - **Local static analysis:** bounded metadata and string inspection of a local file; no execution, extraction, or sample upload.
 - **MalwareBazaar:** optional hash-based provider metadata only; no sample upload or download. A provider result is not a verdict.
-- **Kali WSL inspection:** an optional API action using an allowlisted tool set through the local `wsl.exe -d kali-linux` distribution. It is environment-dependent, network-connected, and not a sandbox. The separate Kali VM/workspace and its connectivity have not been verified.
+- **Kali WSL inspection:** an optional API action using an allowlisted tool set through the local `wsl.exe -d kali-linux` distribution. It is environment-dependent, network-connected, and not a sandbox. The separate Kali VM/workspace and its connectivity have not been verified. YARA runs only if `KALI_YARA_RULES_DIR` points to reviewed rules; none are bundled.
 
-The repository does not include the sample or raw evidence described in the static-analysis report. That report records that the sample was not executed and that no suitable local YARA ruleset was identified, so a YARA scan was not run. These are documented source-side claims, not a live verification of Kali or its current evidence.
+The repository does not include the sample or raw evidence described in the static-analysis report. That report records that the sample was not executed and that no suitable local YARA ruleset was identified, so a YARA scan was not run at collection time. YARA scanning is available only when an operator configures a reviewed local rule directory with `KALI_YARA_RULES_DIR`; no rules are bundled. The historical evidence remains a source-side record; a fresh local Kali WSL check against a new synthetic fixture was performed on 2026-12-03, as recorded in the [Final Technical Report](reports/FINAL_TECHNICAL_REPORT_2026-12-03.md).
 
 ## Technology Stack
 
@@ -246,6 +253,29 @@ cross-capture or cross-sensor alerts or establish causality. Keep all outputs
 outside the repository and verify the manifest before using the combined
 dataset.
 
+### Start the verified local demo
+
+For the graduation demonstration, use the launcher from a fresh terminal:
+
+```bash
+./scripts/start_demo.sh
+```
+
+It verifies the 155-alert dataset hash, refuses to replace unrelated
+listeners, warms the optional Kali WSL distribution, starts the API on
+`127.0.0.1:8131`, serves the verified Flutter release on `127.0.0.1:8132`,
+and records logs/PIDs under `~/soc-dashboard-run/`. Stop only those services
+with `./scripts/stop_demo.sh`.
+
+The launcher defaults to the verified local release paths and a demonstration
+Malware Intelligence store containing one clearly labelled synthetic ELF
+case. Override paths with the environment variables listed in
+[Configuration](#configuration); full details are in the
+[Final Technical Report](reports/FINAL_TECHNICAL_REPORT_2026-12-03.md).
+
+The manual commands below remain supported for a clean checkout or a different
+dataset.
+
 ### Start the API
 
 From the repository root, point the API at the run output and a private case store:
@@ -307,7 +337,13 @@ The CLI reads the file without executing or extracting it. Use `synthetic_fixtur
 
 ## Demo
 
-Use the [Final Demo Guide](docs/FINAL_DEMO_GUIDE.md) for the documented local walkthrough. Before presenting, confirm the API's configured dataset and show values returned by the running service rather than reusing counts from historical reports.
+Use the short [Professor Demonstration Guide](docs/FINAL_DEMO_GUIDE.md) for the
+local walkthrough and the
+[Final Technical Report](reports/FINAL_TECHNICAL_REPORT_2026-12-03.md) for the
+underlying checks. Before presenting, confirm the API's configured dataset and
+show values returned by the running service rather than reusing counts from
+historical reports. The one-command launcher is described in
+[Start the verified local demo](#start-the-verified-local-demo).
 
 The dashboard walkthrough can demonstrate capture selection when multiple
 captures are present, alert filtering, sorting, pagination, details,
@@ -318,7 +354,14 @@ request succeeds. Demonstrate the optional Kali WSL action only after checking
 its configured root, file hash, distribution, and tools; do not imply that it
 connects to the separate Kali workspace.
 
-The repository does not contain the Kali sample or its raw analysis evidence. The static-analysis walkthrough therefore depends on evidence retained outside this repository.
+The repository does not contain the Kali sample or its raw analysis evidence.
+The static-analysis walkthrough therefore depends on evidence retained outside
+this repository. For the live demo, the launcher configures a separate
+demonstration store containing one clearly labelled synthetic ELF case in the
+launcher's `NETSENTRY_DEMO_DATA` directory; that data is outside Git. The
+[technical report](reports/FINAL_TECHNICAL_REPORT_2026-12-03.md) records the
+exact local path, the fresh Kali WSL verification, and the historical evidence
+limits.
 
 ## Documentation
 
@@ -326,6 +369,9 @@ The repository does not contain the Kali sample or its raw analysis evidence. Th
 - [Project workflow](docs/project_workflow.md)
 - [Backend API reference](docs/backend_api.md)
 - [Final demo guide](docs/FINAL_DEMO_GUIDE.md)
+- [Final technical report](reports/FINAL_TECHNICAL_REPORT_2026-12-03.md)
+- [155-alert restore verification](reports/RESTORE_155_2026-12-02.md)
+- [2026-12-02 Dashboard/pipeline integration verification](reports/DASHBOARD_PIPELINE_INTEGRATION_2026-12-02.md)
 - [Network evidence inventory](docs/evidence_inventory.md)
 - [Static-analysis integration notes](docs/malware_analysis_integration.md)
 - [Static-analysis runbook](docs/static_analysis_runbook.md)
@@ -361,7 +407,7 @@ The static-analysis report and inventory describe a synthetic ELF and evidence r
 - Project rules are heuristics and require validation against representative benign and suspicious data.
 - The local static parser is limited in scope and is not a comprehensive malware-analysis engine.
 - There is no dynamic analysis, sandbox execution, automated response, or automated malware verdict.
-- The optional Kali WSL route is environment-dependent and has not been validated against the separate Kali workspace.
+- The optional Kali WSL route was validated locally on 2026-12-03 with the installed `kali-linux` distribution; it is environment-dependent and has not been validated against the separate Kali workspace or over SSH.
 - The unauthenticated API is suitable only for controlled local use.
 
 ### Potential future work

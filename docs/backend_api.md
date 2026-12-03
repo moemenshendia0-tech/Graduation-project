@@ -69,7 +69,7 @@ historical investigations and are not loaded into this release dataset.
 
 MalwareBazaar credentials are read from the backend process environment or from the ignored local `config/api.env` file (owner-only permissions, `chmod 600`). The file is parsed as data, not sourced as shell code. `MALWAREBAZAAR_ENV_FILE` may point to another protected local file. Do not place the key in Flutter or commit it.
 
-Kali WSL inspection is for bounded static triage only. Kali WSL has network access and is not a sandbox; keep API and UI loopback-bound, and do not use this endpoint to analyze samples whose handling requires isolation. YARA is not run without a reviewed local ruleset. `capa` is unavailable from the configured Kali package repositories. ClamAV signature databases are not refreshed by the workflow. Tool output is not a verdict.
+Kali WSL inspection is for bounded static triage only. Kali WSL has network access and is not a sandbox; keep API and UI loopback-bound, and do not use this endpoint to analyze samples whose handling requires isolation. YARA is not run unless `KALI_YARA_RULES_DIR` names a reviewed local rule directory; no rules are bundled. `capa` is unavailable unless separately installed. ClamAV signature databases are not refreshed by the workflow. Tool output is not a verdict.
 
 The service permits loopback browser origins for local UI development. CORS is not authentication. Keep both services bound to `127.0.0.1`; do not expose this MVP to a network.
 
