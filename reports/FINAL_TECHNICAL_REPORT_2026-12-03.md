@@ -3,8 +3,8 @@
 **Date:** 2026-12-03
 **Repository:** `/home/moemen/projects/soc-dashboard-main`
 **Delivery state:** Verified local graduation demonstration package
-**Git HEAD:** `929feb590e6fffa384349e1026b6c4cdfda6fed5` (`main`, ahead of
-`origin/main` by 11 commits)
+**Git state:** branch `main`; this report is part of the final delivery commit
+pushed normally to `origin/main` (see §10)
 
 This report is the technical companion to the short
 [professor demonstration guide](../docs/FINAL_DEMO_GUIDE.md). It records what
@@ -25,7 +25,7 @@ The running local demonstration is:
 | Sources | Suricata 149, Zeek 6 |
 | Severity | High 1, Medium 60, Low 94 |
 | Captures | Baseline 129, Netmetria 26 |
-| Flutter release | `flutter-web-20261129T201235Z-multi-capture` |
+| Flutter release | `flutter-web-20261203T023314Z-rita` |
 | Dataset | `multi-capture-alerts-20261129-opencode/alerts.json` |
 | Launcher | `scripts/start_demo.sh` |
 | Stopper | `scripts/stop_demo.sh` |
@@ -35,9 +35,12 @@ The pre-existing legacy services on `127.0.0.1:8001` (API) and
 They were not listening when checked; the verified 155-alert pair on 8131/8132
 is independent of them.
 
-The Flutter Web release was **not rebuilt**. `frontend/` at HEAD is byte-
-identical to the verified 2026-11-29 release commit `2255b49`, and the
-release's own `SHA256SUMS` verifies **41/41 OK**.
+The Flutter Web release was **rebuilt** on 2026-12-03 from the current source
+after the pipeline label change to `RITA`. The new bundle embeds
+`http://127.0.0.1:8131`, contains the `RITA` label and not the old
+`RITA · OFFLINE ANALYSIS` text, and its own `SHA256SUMS` verifies **41/41 OK**.
+The previous 2026-11-29 release directory was not modified and still verifies
+**41/41 OK**.
 
 ---
 
@@ -340,7 +343,7 @@ In a second terminal:
 
 ```bash
 python3 -m http.server 8132 --bind 127.0.0.1 \
-  --directory /home/moemen/soc-dashboard-releases/flutter-web-20261129T201235Z-multi-capture
+  --directory /home/moemen/soc-dashboard-releases/flutter-web-20261203T023314Z-rita
 ```
 
 ---
@@ -354,9 +357,14 @@ python3 -m http.server 8132 --bind 127.0.0.1 \
 | `bash -n scripts/start_demo.sh scripts/stop_demo.sh` | OK |
 | Live API/data/Kali scripted checks | **37/37 passed** |
 | Browser UI + Malware Intelligence + Kali action | Verified; no console errors |
-| Release `sha256sum -c SHA256SUMS` | **41/41 OK** |
+| New release `sha256sum -c SHA256SUMS` | **41/41 OK** |
+| Previous release `sha256sum -c SHA256SUMS` | **41/41 OK** (untouched) |
 | Static-analysis deliverables manifest | **4/4 OK** |
-| Flutter `analyze` / `test` / `format` | **Not rerun** — no Flutter source changed in this delivery |
+| Flutter `analyze` | **No issues found** |
+| Flutter `test` | **59 passed** |
+| Flutter `dart format --set-exit-if-changed` | **25 files, 0 changed** |
+| Browser UI on the new release | `RITA` label, offline tooltip, 155/129/26 switching, Network analysis, Malware Intelligence; no console errors |
+| Documentation relative links | **32/32 resolved** |
 | `git diff --check` | Clean |
 
 The Python warning is the pre-existing Starlette/httpx deprecation warning.
@@ -439,35 +447,52 @@ Updated during hardening:
 - `docs/architecture.md`, `docs/backend_api.md` — YARA/capa wording
 - `README.md` — YARA capability and portable paths
 
+Updated for the final release (2026-12-03):
+
+- `frontend/lib/screens/dashboard_screen.dart` — pipeline label changed to `RITA`; offline caution tooltip preserved
+- `frontend/test/dashboard_screen_test.dart` — expectations updated to the `RITA` label
+- `scripts/start_demo.sh` — default web root switched to the new verified release
+- `docs/architecture.md` — verified Kali WSL integration and RITA offline wording
+- `docs/FINAL_DEMO_GUIDE.md` — release reference updated
+- `reports/FINAL_TECHNICAL_REPORT_2026-12-03.md` — release and Git-state records updated
+
 External, not in Git:
 
 - `/mnt/c/Users/start/AppData/Local/soc-dashboard-demo-20261203/` — benign
   fixture, source, demo store, README, hash manifest
 - `/home/moemen/soc-dashboard-run/` — runtime PIDs and logs
+- `/home/moemen/soc-dashboard-releases/flutter-web-20261203T023314Z-rita/` —
+  new verified Flutter Web release (`SHA256SUMS` 41/41 OK)
+- `/home/moemen/soc-dashboard-releases/flutter-web-20261129T201235Z-multi-capture/`
+  — previous release, preserved unchanged (`SHA256SUMS` 41/41 OK)
 - `/home/moemen/project-backups/final-delivery-20261202T222234Z/` — backups of
   the previous README and demo guide
 - `/home/moemen/project-backups/hardening-20261202T224158Z/` — pre-edit backups
   of every file changed during hardening, with `SHA256SUMS`
+- `/home/moemen/project-backups/release-final-20261203T022907Z/` — pre-edit
+  backups for the final label/release change, with `SHA256SUMS`
 
-No alert JSON, PCAP, dataset, backup, evidence file, or Flutter release was
-modified by this delivery. No Flutter rebuild was performed.
+No alert JSON, PCAP, dataset, backup, or evidence file was modified by this
+delivery. The previous Flutter release directory was not modified; a new release
+was built alongside it.
 
 ---
 
 ## 10. Git state
 
-- Branch `main`, HEAD `929feb590e6fffa384349e1026b6c4cdfda6fed5`
-- Ahead of `origin/main` by 11 commits
-- Modified in the working tree: `README.md`, `docs/FINAL_DEMO_GUIDE.md`,
-  `docs/architecture.md`, `docs/backend_api.md`,
-  `docs/malware_analysis_integration.md`, `docs/static_analysis_runbook.md`,
-  `api/kali_static.py`, `tests/test_kali_static.py`
-- Untracked: the two launcher scripts, this report, the new test-only YARA
-  fixture, the new `FINAL_PROJECT_AUDIT.md`, and pre-existing untracked reports
+- Branch `main`; this report is part of the final delivery commit.
+- The final delivery commit was pushed normally (non-force) to the existing
+  `origin/main`.
+- Local `main` and `origin/main` were verified identical after the push.
+- No reset, clean, rebase, force push, amend, or remote change was performed.
+- The configured remote remains
+  `https://github.com/moemenshendia0-tech/Graduation-project.git`. The GitHub
+  repository was renamed to `NetSentry`; the existing URL continues to resolve
+  to the same repository through GitHub's redirect and was left unchanged.
+- Pre-existing untracked files that were not part of this delivery (older
+  reports and two junk files) remain untouched and were not staged.
 - Two pre-existing junk files (`-files --others --exclude-standard`,
-  `tatus --short --branch`) remain untouched
-- **No stage, commit, push, reset, clean, checkout, merge, or remote change was
-  performed**
+  `tatus --short --branch`) remain untouched.
 
 The second repository, `soc-migration/network-traffic-project`, was inspected
 read-only. It remains at HEAD `77c09a5de6dec38c5f7ba7f2d69f028d25b2d9e9`,

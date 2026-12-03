@@ -79,7 +79,7 @@ void main() {
     );
     expect(find.text('API connected'), findsOneWidget);
     expect(find.text('TOTAL ALERTS'), findsOneWidget);
-    expect(find.text('RITA · OFFLINE ANALYSIS'), findsOneWidget);
+    expect(find.text('RITA'), findsOneWidget);
     expect(find.text('HISTORICAL PCAP · NOT LIVE'), findsNothing);
     expect(find.text('129'), findsOneWidget);
     expect(find.textContaining('58'), findsWidgets);
@@ -168,7 +168,7 @@ void main() {
       );
       expect(find.byKey(const ValueKey('nav-alert-queue')), findsOneWidget);
       expect(find.text('Incidents'), findsNothing);
-      expect(find.text('RITA · OFFLINE ANALYSIS'), findsOneWidget);
+      expect(find.text('RITA'), findsOneWidget);
       expect(find.text('HISTORICAL PCAP · NOT LIVE'), findsNothing);
       expect(tester.takeException(), isNull);
     },

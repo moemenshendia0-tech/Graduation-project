@@ -25,7 +25,7 @@ metadata remain supported and do not show a capture selector. Search,
 source/severity/rule filtering, sorting, pagination, and CSV export are
 performed in the client.
 
-RITA is not part of this path. A RITA 4.8.2 offline result is preserved separately for the NetSupport baseline (0.968 beacon-SNI score, 58 connections, 0 generic beacons); there is no RITA API route or dashboard data source, and the 129-alert bundle was not processed by RITA. The dashboard's `RITA · OFFLINE ANALYSIS` label is informational only. See [`docs/evidence_inventory.md`](evidence_inventory.md).
+RITA is not part of this path. A RITA 4.8.2 offline result is preserved separately for the NetSupport baseline (0.968 beacon-SNI score, 58 connections, 0 generic beacons); there is no RITA API route or dashboard data source, and the 129-alert bundle was not processed by RITA. The dashboard's `RITA` pipeline label is informational only and denotes offline analysis; it is not live monitoring and is not connected to the selected-capture API pipeline. See [`docs/evidence_inventory.md`](evidence_inventory.md).
 
 ## Evidence and trust boundaries
 
@@ -43,10 +43,15 @@ RITA is not part of this path. A RITA 4.8.2 offline result is preserved separate
 
 The Kali WSL endpoint uses an operator-configured root and a fixed tool
 allowlist through the local `wsl.exe -d kali-linux` invocation; it does not use
-SSH or automatically connect a separate Kali workspace. Kali WSL has network
-access and is not isolated. Its guest workspace and installed tools were not
-verified in this environment. An API route is not evidence of remote Kali
-connectivity, a malware sandbox, or a completed static-analysis run.
+SSH or automatically connect a separate Kali workspace. The integration was
+verified locally on 2026-12-03 against the installed `kali-linux` WSL
+distribution with a synthetic benign ELF: allowlisted tools such as readelf,
+file, strings, and objdump completed, while YARA reported `not_run` (no reviewed
+rule set), ClamAV was unavailable (no signature database), and capa was
+unavailable (not installed). Kali WSL has network access and is not isolated;
+the separate Kali workspace and SSH connectivity were not verified. An API
+route is not evidence of a malware sandbox, and a partial tool result is
+reported as partial rather than a completed analysis.
 
 ## Malware lab readiness boundary
 

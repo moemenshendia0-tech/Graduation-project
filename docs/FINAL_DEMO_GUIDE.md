@@ -202,7 +202,9 @@ The combined dataset is the verified 155-alert output with SHA-256
 containing 129 baseline rows and 26 Netmetria rows. The combined output hash,
 counts, capture IDs, and per-capture hashes are verified. The 26-row source
 bundle was not found, so that input's hash remains unverified. The Flutter
-release is the verified 2026-11-29 build (`SHA256SUMS` 41/41 OK) and was not
-rebuilt. Full details, checks, and limitations are in the
+release is `flutter-web-20261203T023314Z-rita`, rebuilt on 2026-12-03 from the
+current source with the embedded API base URL `http://127.0.0.1:8131`; its
+`SHA256SUMS` verifies 41/41 OK. The previous 2026-11-29 release remains
+untouched. Full details, checks, and limitations are in the
 [Final Technical Report](../reports/FINAL_TECHNICAL_REPORT_2026-12-03.md) and
 the [155-alert restore report](../reports/RESTORE_155_2026-12-02.md).

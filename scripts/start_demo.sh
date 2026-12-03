@@ -22,7 +22,7 @@ WEB_PORT=${WEB_PORT:-8132}
 DATASET=${UNIFIED_ALERTS_PATH:-/home/moemen/soc-dashboard-releases/multi-capture-alerts-20261129-opencode/alerts.json}
 EXPECTED_DATASET_SHA=${EXPECTED_DATASET_SHA:-00b207d41bb3a28b86e93df4b0497860e7ed8f9ea9accb02d40cf8e488080e6f}
 EXPECTED_ALERTS=${EXPECTED_ALERTS:-155}
-WEB_ROOT=${NETSENTRY_WEB_ROOT:-/home/moemen/soc-dashboard-releases/flutter-web-20261129T201235Z-multi-capture}
+WEB_ROOT=${NETSENTRY_WEB_ROOT:-/home/moemen/soc-dashboard-releases/flutter-web-20261203T023314Z-rita}
 
 DEMO_DATA=${NETSENTRY_DEMO_DATA:-/mnt/c/Users/start/AppData/Local/soc-dashboard-demo-20261203}
 STORE=${MALWARE_ANALYSIS_STORE_PATH:-$DEMO_DATA/analyses.json}

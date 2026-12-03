@@ -2026,7 +2026,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
       const _PipelineArrow(),
       _PipelineStage(
-        'RITA · OFFLINE ANALYSIS',
+        'RITA',
         caution: true,
         tooltip:
             'RITA 4.8.2 was run offline on the baseline capture and produced a '
