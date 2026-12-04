@@ -32,12 +32,16 @@ class Alert {
     this.captureSha256 = '',
     this.analysisRunId = '',
     this.sourceFields = const {},
+    this.flowId = '',
+    this.signatureId = '',
   });
 
   final String alertId, timestampUtc, ruleId, ruleName, severity, confidence;
   final String title, srcIp, dstIp, protocol, category, hostname, url;
   final Object? srcPort, dstPort;
   final String uid, correlation, relatedRuleId, relatedFuid, relatedUid;
+  // Source-native identifiers, read from top-level JSON or parsed evidence.
+  final String flowId, signatureId;
   // Evidence stays a string; structured values are read only when valid JSON.
   final String evidence, sourceTool, alertOrigin, detectionEngine;
   final String captureId, captureSha256, analysisRunId;
@@ -55,9 +59,11 @@ class Alert {
       alertId: _string(json['alert_id'], 'unknown'),
       timestampUtc: _string(json['timestamp_utc']),
       ruleId: _string(json['rule_id'], 'unknown'),
-      ruleName: _string(
-        json['rule_name'] ?? fields['rule_name'] ?? fields['signature'],
-      ),
+      ruleName: _firstNonEmpty([
+        json['rule_name'],
+        fields['rule_name'],
+        fields['signature'],
+      ]),
       severity: _string(json['severity'], 'unknown'),
       confidence: _string(json['confidence'], 'unknown'),
       title: _string(json['title'], 'Untitled alert'),
@@ -74,6 +80,11 @@ class Alert {
       relatedRuleId: _string(json['related_rule_id']),
       relatedFuid: _string(json['related_fuid']),
       relatedUid: _string(json['related_uid']),
+      flowId: _firstNonEmpty([json['flow_id'], fields['flow_id']]),
+      signatureId: _firstNonEmpty([
+        json['signature_id'],
+        fields['signature_id'],
+      ]),
       evidence: evidence,
       sourceTool: _string(json['source_tool'], 'unknown'),
       alertOrigin: _string(json['alert_origin']),
@@ -93,6 +104,13 @@ class Alert {
   }
 
   bool get hasSourceFields => sourceFields.isNotEmpty;
+
+  bool get isSuricata => sourceTool.toLowerCase() == 'suricata';
+  bool get isZeek => sourceTool.toLowerCase() == 'zeek';
+
+  /// Suricata flow_id is source-native and is never a Zeek connection UID.
+  String get suricataFlowId => isSuricata ? flowId : '';
+  String get zeekConnectionUid => isZeek ? uid : '';
 
   DateTime? get parsedTimestamp => DateTime.tryParse(timestampUtc);
 
@@ -121,6 +139,8 @@ class Alert {
       relatedRuleId,
       relatedFuid,
       relatedUid,
+      flowId,
+      signatureId,
       alertOrigin,
       detectionEngine,
       captureId,
@@ -149,6 +169,14 @@ class Alert {
 
   static String _string(Object? value, [String fallback = '']) =>
       value == null ? fallback : value.toString();
+
+  static String _firstNonEmpty(Iterable<Object?> values) {
+    for (final value in values) {
+      final text = _string(value);
+      if (text.isNotEmpty) return text;
+    }
+    return '';
+  }
 
   static List<String> _stringList(Object? value) => value is List
       ? value.whereType<String>().toList(growable: false)

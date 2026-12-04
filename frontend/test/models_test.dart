@@ -68,6 +68,12 @@ void main() {
     expect(alert.protocol, 'TCP');
     expect(alert.category, 'Potentially Bad Traffic');
     expect(alert.srcPort, 51515);
+    expect(alert.flowId, '8899');
+    expect(alert.signatureId, '');
+    expect(alert.isSuricata, isTrue);
+    expect(alert.suricataFlowId, '8899');
+    expect(alert.isZeek, isFalse);
+    expect(alert.zeekConnectionUid, '');
     expect(alert.matchesSearch('hTtP sIgNaTuRe'), isTrue);
     expect(alert.matchesSearch('10.11.26.183'), isTrue);
     expect(alert.matchesSearch('example.test'), isTrue);
@@ -76,6 +82,36 @@ void main() {
     expect(alert.captureId, 'cap-baseline');
     expect(alert.captureSha256, 'a' * 64);
     expect(alert.matchesSearch('cap-baseline'), isTrue);
+  });
+
+  test('Alert keeps source-native identifiers source-specific', () {
+    final suricata = Alert.fromJson({
+      'alert_id': 'alert-suricata',
+      'rule_id': 'SURICATA-1',
+      'title': 'Suricata event',
+      'source_tool': 'Suricata',
+      'uid': '',
+      'flow_id': 687809938856535,
+      'signature_id': 2031071,
+      'evidence': '{"signature":"Example signature"}',
+    });
+    expect(suricata.isSuricata, isTrue);
+    expect(suricata.suricataFlowId, '687809938856535');
+    expect(suricata.signatureId, '2031071');
+    expect(suricata.zeekConnectionUid, '');
+
+    final zeek = Alert.fromJson({
+      'alert_id': 'alert-zeek',
+      'rule_id': 'NET-005',
+      'title': 'Zeek event',
+      'source_tool': 'Zeek',
+      'uid': 'C12345',
+      'evidence': 'query=example.test; count=2',
+    });
+    expect(zeek.isZeek, isTrue);
+    expect(zeek.zeekConnectionUid, 'C12345');
+    expect(zeek.suricataFlowId, '');
+    expect(zeek.signatureId, '');
   });
 
   test(

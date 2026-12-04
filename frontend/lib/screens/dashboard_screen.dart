@@ -3456,24 +3456,12 @@ class _AlertDetailsDialogState extends State<AlertDetailsDialog> {
                     value: alert.alertId,
                     onCopy: () => _copy('Alert ID', alert.alertId),
                   ),
-                  _DetailRow(
-                    label: 'Capture ID',
-                    value: alert.captureId.isEmpty
-                        ? 'Unavailable in source'
-                        : alert.captureId,
-                  ),
+                  _DetailRow(label: 'Capture ID', value: alert.captureId),
                   _DetailRow(
                     label: 'Capture SHA-256',
-                    value: alert.captureSha256.isEmpty
-                        ? 'Unavailable in source'
-                        : alert.captureSha256,
+                    value: alert.captureSha256,
                   ),
-                  _DetailRow(
-                    label: 'Analysis run',
-                    value: alert.analysisRunId.isEmpty
-                        ? 'Unavailable in source'
-                        : alert.analysisRunId,
-                  ),
+                  _DetailRow(label: 'Analysis run', value: alert.analysisRunId),
                   _DetailRow(label: 'Source tool', value: alert.sourceTool),
                   _DetailRow(label: 'Alert origin', value: alert.alertOrigin),
                   _DetailRow(
@@ -3531,17 +3519,7 @@ class _AlertDetailsDialogState extends State<AlertDetailsDialog> {
                         ? () => _copy('URL', alert.url)
                         : null,
                   ),
-                  _DetailRow(label: 'Connection UID', value: alert.uid),
-                  _DetailRow(label: 'Correlation', value: alert.correlation),
-                  _DetailRow(label: 'Related rule', value: alert.relatedRuleId),
-                  _DetailRow(
-                    label: 'Related file UID',
-                    value: alert.relatedFuid,
-                  ),
-                  _DetailRow(
-                    label: 'Related connection UID',
-                    value: alert.relatedUid,
-                  ),
+                  ..._sourceIdentifierRows(alert),
                   if (alert.evidenceRefs.isNotEmpty)
                     _DetailRow(
                       label: 'Evidence references',
@@ -3579,47 +3557,7 @@ class _AlertDetailsDialogState extends State<AlertDetailsDialog> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    _DetailRow(
-                      label: 'Signature ID',
-                      value: alert.sourceField('signature_id'),
-                    ),
-                    _DetailRow(
-                      label: 'GID / revision',
-                      value: [
-                        alert.sourceField('gid'),
-                        alert.sourceField('revision'),
-                      ].where((value) => value.isNotEmpty).join(' / '),
-                    ),
-                    _DetailRow(
-                      label: 'Suricata priority',
-                      value: alert.sourceField('suricata_priority'),
-                    ),
-                    _DetailRow(
-                      label: 'Signature severity',
-                      value: alert.sourceField('signature_severity'),
-                    ),
-                    _DetailRow(
-                      label: 'Action',
-                      value: alert.sourceField('action'),
-                    ),
-                    _DetailRow(
-                      label: 'Flow ID',
-                      value: alert.sourceField('flow_id'),
-                    ),
-                    _DetailRow(
-                      label: 'Flow bytes (to server / to client)',
-                      value: [
-                        alert.sourceField('flow_bytes_toserver'),
-                        alert.sourceField('flow_bytes_toclient'),
-                      ].where((value) => value.isNotEmpty).join(' / '),
-                    ),
-                    _DetailRow(
-                      label: 'HTTP method / status',
-                      value: [
-                        alert.sourceField('http_method'),
-                        alert.sourceField('http_status'),
-                      ].where((value) => value.isNotEmpty).join(' / '),
-                    ),
+                    ..._sourceEventFieldRows(alert),
                   ],
                   const SizedBox(height: 12),
                   Row(
@@ -3677,6 +3615,165 @@ class _AlertDetailsDialogState extends State<AlertDetailsDialog> {
     );
   }
 
+  List<Widget> _sourceIdentifierRows(Alert alert) {
+    final rows = <Widget>[];
+    if (alert.isSuricata) {
+      final flowId = alert.suricataFlowId;
+      if (flowId.isNotEmpty) {
+        rows.add(
+          _DetailRow(
+            label: 'Suricata Flow ID',
+            value: flowId,
+            onCopy: () => _copy('Suricata Flow ID', flowId),
+          ),
+        );
+      }
+      final signatureId = alert.signatureId;
+      if (signatureId.isNotEmpty) {
+        rows.add(
+          _DetailRow(
+            label: 'Signature ID',
+            value: signatureId,
+            onCopy: () => _copy('Signature ID', signatureId),
+          ),
+        );
+      }
+    } else if (alert.isZeek) {
+      final uid = alert.zeekConnectionUid;
+      if (uid.isNotEmpty) {
+        rows.add(
+          _DetailRow(
+            label: 'Zeek Connection UID',
+            value: uid,
+            onCopy: () => _copy('Zeek Connection UID', uid),
+          ),
+        );
+      }
+    } else if (alert.uid.isNotEmpty) {
+      rows.add(
+        _DetailRow(
+          label: 'Connection UID',
+          value: alert.uid,
+          onCopy: () => _copy('Connection UID', alert.uid),
+        ),
+      );
+    }
+    if (alert.correlation.isNotEmpty) {
+      rows.add(_DetailRow(label: 'Correlation', value: alert.correlation));
+    }
+    if (alert.relatedRuleId.isNotEmpty) {
+      rows.add(_DetailRow(label: 'Related rule', value: alert.relatedRuleId));
+    }
+    if (alert.relatedFuid.isNotEmpty) {
+      rows.add(_DetailRow(label: 'Related file UID', value: alert.relatedFuid));
+    }
+    if (alert.relatedUid.isNotEmpty) {
+      rows.add(
+        _DetailRow(label: 'Related connection UID', value: alert.relatedUid),
+      );
+    }
+    return rows;
+  }
+
+  List<Widget> _sourceEventFieldRows(Alert alert) {
+    final rows = <Widget>[];
+    if (alert.isSuricata) {
+      final gidRevision = [
+        alert.sourceField('gid'),
+        alert.sourceField('revision'),
+      ].where((value) => value.isNotEmpty).join(' / ');
+      if (gidRevision.isNotEmpty) {
+        rows.add(_DetailRow(label: 'GID / revision', value: gidRevision));
+      }
+      final priority = alert.sourceField('suricata_priority');
+      if (priority.isNotEmpty) {
+        rows.add(_DetailRow(label: 'Suricata priority', value: priority));
+      }
+      final severity = alert.sourceField('signature_severity');
+      if (severity.isNotEmpty) {
+        rows.add(_DetailRow(label: 'Signature severity', value: severity));
+      }
+      final action = alert.sourceField('action');
+      if (action.isNotEmpty) {
+        rows.add(_DetailRow(label: 'Action', value: action));
+      }
+      final flowBytes = [
+        alert.sourceField('flow_bytes_toserver'),
+        alert.sourceField('flow_bytes_toclient'),
+      ].where((value) => value.isNotEmpty).join(' / ');
+      if (flowBytes.isNotEmpty) {
+        rows.add(
+          _DetailRow(
+            label: 'Flow bytes (to server / to client)',
+            value: flowBytes,
+          ),
+        );
+      }
+      final http = [
+        alert.sourceField('http_method'),
+        alert.sourceField('http_status'),
+      ].where((value) => value.isNotEmpty).join(' / ');
+      if (http.isNotEmpty) {
+        rows.add(_DetailRow(label: 'HTTP method / status', value: http));
+      }
+    } else {
+      const fieldsAlreadyShown = {
+        'source_tool',
+        'signature',
+        'category',
+        'protocol',
+        'hostname',
+        'http_url',
+        'src_port',
+        'dst_port',
+      };
+      for (final entry in alert.sourceFields.entries) {
+        if (fieldsAlreadyShown.contains(entry.key)) continue;
+        final value = _formatSourceFieldValue(entry.value);
+        if (value.isEmpty) continue;
+        rows.add(_DetailRow(label: _sourceFieldLabel(entry.key), value: value));
+      }
+    }
+    if (rows.isEmpty) {
+      rows.add(
+        const Text(
+          'No additional structured fields are present in this evidence record.',
+          style: TextStyle(color: SocColors.textSecondary, fontSize: 11),
+        ),
+      );
+    }
+    return rows;
+  }
+
+  static String _formatSourceFieldValue(Object? value) {
+    if (value == null) return '';
+    if (value is String) return value;
+    if (value is num || value is bool) return value.toString();
+    return jsonEncode(value);
+  }
+
+  static String _sourceFieldLabel(String key) {
+    const labels = {
+      'signature_id': 'Signature ID',
+      'flow_id': 'Flow ID',
+      'gid': 'GID',
+      'revision': 'Revision',
+      'suricata_priority': 'Suricata priority',
+      'signature_severity': 'Signature severity',
+      'flow_bytes_toserver': 'Flow bytes to server',
+      'flow_bytes_toclient': 'Flow bytes to client',
+      'http_method': 'HTTP method',
+      'http_status': 'HTTP status',
+      'rpc_operations': 'RPC operations',
+    };
+    return labels[key] ??
+        key
+            .split('_')
+            .where((part) => part.isNotEmpty)
+            .map((part) => '${part[0].toUpperCase()}${part.substring(1)}')
+            .join(' ');
+  }
+
   bool _canCopy(String value) =>
       value.isNotEmpty && value.toLowerCase() != 'unknown';
 
@@ -3702,7 +3799,7 @@ class _DetailRow extends StatelessWidget {
   final VoidCallback? onCopy;
 
   String get _displayValue => value.isEmpty || value.toLowerCase() == 'unknown'
-      ? 'Unavailable in source'
+      ? 'Not present in source'
       : value;
 
   @override

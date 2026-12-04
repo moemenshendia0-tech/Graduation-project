@@ -89,8 +89,11 @@ In the alert queue:
 
 In the detail dialog, point out the timestamp, rule, severity, source and
 destination, ports, producing engine, capture ID, capture SHA-256, and the
-Suricata source-event fields. If a field is absent, the UI says
-`Unavailable in source`; it does not invent it.
+Suricata source-event fields. Source-native identifiers are labeled explicitly:
+Suricata `flow_id` as **Suricata Flow ID**, `signature_id` as **Signature ID**,
+and a Zeek `uid` as **Zeek Connection UID** only when supplied. If a field is
+absent, the UI says `Not present in source` or omits the row; it does not
+invent it.
 
 ### Step 4 — Network analysis (1 minute)
 

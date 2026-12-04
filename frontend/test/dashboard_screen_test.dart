@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:network_traffic_dashboard/models/alert.dart';
 import 'package:network_traffic_dashboard/screens/dashboard_screen.dart';
 import 'package:network_traffic_dashboard/services/api_client.dart';
 
@@ -385,14 +386,85 @@ void main() {
     expect(find.text('Confidence: high'), findsWidgets);
     expect(find.text('Raw evidence'), findsOneWidget);
     expect(find.text('Source event fields'), findsOneWidget);
-    expect(find.text('Flow ID'), findsOneWidget);
+    expect(find.text('Suricata Flow ID'), findsOneWidget);
     expect(find.text('8899'), findsOneWidget);
-    expect(find.text('Unavailable in source'), findsWidgets);
+    expect(find.text('Not present in source'), findsWidgets);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Unavailable in source'),
+      ),
+      findsNothing,
+    );
     expect(
       find.text('Candidate alert for investigation; not proof of compromise.'),
       findsOneWidget,
     );
   });
+
+  testWidgets(
+    'Suricata details surface flow_id and signature_id without Zeek labels',
+    (tester) async {
+      await _pumpAlertDetails(tester, _suricataDetail());
+
+      expect(find.text('Suricata Flow ID'), findsOneWidget);
+      expect(find.text('687809938856535'), findsOneWidget);
+      expect(find.text('Signature ID'), findsOneWidget);
+      expect(find.text('2031071'), findsOneWidget);
+      expect(find.text('Zeek Connection UID'), findsNothing);
+      expect(find.text('Connection UID'), findsNothing);
+      expect(find.text('Correlation'), findsNothing);
+      expect(find.text('Related rule'), findsNothing);
+      expect(find.text('Related file UID'), findsNothing);
+      expect(find.text('Related connection UID'), findsNothing);
+      expect(find.text('Unavailable in source'), findsNothing);
+    },
+  );
+
+  testWidgets('Zeek details label uid as Zeek Connection UID', (tester) async {
+    await _pumpAlertDetails(tester, _zeekDetail());
+
+    expect(find.text('Zeek Connection UID'), findsOneWidget);
+    expect(find.text('C12345'), findsOneWidget);
+    expect(find.text('Suricata Flow ID'), findsNothing);
+    expect(find.text('Connection UID'), findsNothing);
+  });
+
+  testWidgets('details omit identifiers that are absent from the source', (
+    tester,
+  ) async {
+    await _pumpAlertDetails(
+      tester,
+      _suricataDetail(flowId: null, signatureId: null),
+    );
+
+    expect(find.text('Suricata Flow ID'), findsNothing);
+    expect(find.text('Signature ID'), findsNothing);
+    expect(find.text('Zeek Connection UID'), findsNothing);
+    expect(find.text('Connection UID'), findsNothing);
+    expect(find.text('Raw evidence'), findsOneWidget);
+    expect(find.text('Not present in source'), findsWidgets);
+  });
+
+  testWidgets(
+    'correlation and related identifiers appear only when the source supplies them',
+    (tester) async {
+      await _pumpAlertDetails(
+        tester,
+        _suricataDetail(
+          correlation: 'corr-1',
+          relatedRuleId: 'SURICATA-2',
+          relatedFuid: 'F1',
+          relatedUid: 'C1',
+        ),
+      );
+
+      expect(find.text('Correlation'), findsOneWidget);
+      expect(find.text('Related rule'), findsOneWidget);
+      expect(find.text('Related file UID'), findsOneWidget);
+      expect(find.text('Related connection UID'), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'severity sorting promotes high severity without changing meaning',
@@ -820,6 +892,21 @@ Future<void> _scrollTo(WidgetTester tester, Finder target) async {
   );
 }
 
+Future<void> _pumpAlertDetails(
+  WidgetTester tester,
+  Map<String, Object?> json,
+) async {
+  final alert = Alert.fromJson(json);
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Scaffold(
+        body: AlertDetailsDialog(alert: alert, loadDetails: () async => alert),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
 ApiClient _client({
   VoidCallback? onAlertsRequest,
   Map<String, Object?>? networkAnalysis,
@@ -1062,6 +1149,75 @@ Map<String, Object?> _projectFinding() => {
   'related_events': [
     {'uid': 'SMB1', 'evidence_ref': 'zeek/dce_rpc.log#line=22'},
   ],
+};
+
+Map<String, Object?> _suricataDetail({
+  Object? flowId = 687809938856535,
+  Object? signatureId = 2031071,
+  String correlation = '',
+  String relatedRuleId = '',
+  String relatedFuid = '',
+  String relatedUid = '',
+}) {
+  final evidence = <String, Object?>{
+    'source_tool': 'Suricata',
+    'signature': 'ET INFO Microsoft Connection Test',
+    'suricata_priority': 3,
+    'gid': 1,
+    'revision': 5,
+    'category': 'Misc activity',
+    'signature_severity': 'informational',
+    'action': 'allowed',
+    'protocol': 'TCP',
+    'hostname': 'www.msftconnecttest.com',
+    'http_url': '/connecttest.txt',
+    'http_method': 'GET',
+    'http_status': 200,
+    'flow_bytes_toserver': 351,
+    'flow_bytes_toclient': 427,
+  };
+  if (flowId != null) evidence['flow_id'] = flowId;
+  if (signatureId != null) evidence['signature_id'] = signatureId;
+  return {
+    'alert_id': 'alert-suricata-1',
+    'timestamp_utc': '2024-11-26T04:49:38.573057+00:00',
+    'rule_id': 'SURICATA-2031071',
+    'severity': 'low',
+    'confidence': 'high',
+    'title': 'ET INFO Microsoft Connection Test',
+    'src_ip': '10.11.26.183',
+    'dst_ip': '104.117.247.184',
+    'dst_port': 80,
+    'uid': '',
+    'correlation': correlation,
+    'related_rule_id': relatedRuleId,
+    'related_fuid': relatedFuid,
+    'related_uid': relatedUid,
+    'evidence': jsonEncode(evidence),
+    'source_tool': 'Suricata',
+    'capture_id': 'cap-baseline',
+    'capture_sha256': 'a' * 64,
+    'analysis_run_id': 'run-1',
+  };
+}
+
+Map<String, Object?> _zeekDetail({String uid = 'C12345'}) => {
+  'alert_id': 'alert-zeek-1',
+  'timestamp_utc': '2024-11-26T04:50:00Z',
+  'rule_id': 'NET-005',
+  'severity': 'low',
+  'confidence': 'low',
+  'title': 'Repeated DNS query candidate',
+  'src_ip': '10.11.26.183',
+  'dst_ip': '',
+  'dst_port': '',
+  'uid': uid,
+  'correlation': '',
+  'related_rule_id': '',
+  'related_fuid': '',
+  'related_uid': '',
+  'evidence': 'query=wpad.example.test; count=24',
+  'source_tool': 'Zeek',
 };
 
 Map<String, Object?> _manyAlert(int index) => {
